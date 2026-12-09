@@ -26,7 +26,7 @@ Option 1. Every money movement is a ledger transaction with two or more postings
 
 ## What we give up
 
-- About 6 row writes per placement (transaction, 2 postings, balance, bet, outbox), against about 4 in option 2. That is about 72k row writes/s at the burst, an input to the database choice (D-02).
+- Write amplification. In DynamoDB (ADR-002) a placement writes 3 items in one transaction: the ledger transaction with its postings embedded, the balance item, and the bet. That is 6 write units per placement and about 72k write units/s at the 12k/s burst, against fewer for option 2.
 - Storage grows with postings. Retention and archiving are sized in `docs/operations.md`.
 - The team must keep the projected balance and the postings consistent. A reconciliation job compares them.
 
@@ -37,4 +37,4 @@ Option 1. Every money movement is a ledger transaction with two or more postings
 
 ## What would make us change our mind
 
-The database chosen in D-02 cannot sustain about 72k row writes/s in multi-row transactions at an acceptable cost, or the regulator requires only per-user statements with no counterparty reconciliation.
+DynamoDB transactional writes for the ledger (about 72k write units/s at burst, see ADR-002) turn out unaffordable at the real volume, or the regulator requires only per-user statements with no counterparty reconciliation.

@@ -18,7 +18,7 @@ Entry template (decisions): Question · Options and implications · AI recommend
 | ID | Question | Status | Depends on |
 |----|----------|--------|------------|
 | D-01 | What is the source of truth for money? | **Decided**: double-entry append-only ledger, user balance projected in the same transaction ([ADR-001](../docs/decisions/ADR-001-ledger-source-of-truth.md)) | - |
-| D-02 | How are stake debit and bet creation made atomic under concurrency? (conditional write vs row lock vs per-user serialization); drives the database choice | Open | D-01 |
+| D-02 | How are stake debit and bet creation made atomic under concurrency, and in which database? | **Decided**: DynamoDB, one `TransactWriteItems` with a condition on the balance item ([ADR-002](../docs/decisions/ADR-002-dynamodb-atomic-placement.md)) | D-01 |
 | D-03 | Idempotency model across placement, deposits, result ingestion and per-bet settlement | Open | D-01, D-02 |
 | D-04 | Odds acceptance policy: where the price is validated and what happens when it moved | Open | A-03 |
 | D-05 | Settlement and corrections: fan-out, checkpointing, result versioning, re-settlement via compensating entries, negative balance policy | Open | D-01, D-03, A-02 |
@@ -35,6 +35,16 @@ Next after D-01..D-05: events and outbox guarantees, database choice (derived fr
 - **Weakest point:** write amplification (about 1.5x option B) feeds directly into D-02's database choice.
 - **What an interviewer may ask:** Why not event sourcing? How do you prove a balance? What if the projection and the postings disagree? Isn't the house account a hot spot?
 
+### D-02: Atomic placement and database
+
+- **Options:** (A) PostgreSQL (Aurora) with one SQL transaction and a conditional `UPDATE ... WHERE available >= stake`; (B) DynamoDB `TransactWriteItems` with a `ConditionExpression` on the balance item; (C) per-user serialization in the application over a partitioned queue.
+- **Implications:** worst case is about 20k transactions/s (12k placements plus 7.9k settlement credits, N-01). A has a single writer whose capacity at that load was not verified and needs sharding at 10x. B scales horizontally and needs no failover of its own, but transactional writes cost 2 write units per item and per-market queries need a sharded GSI. C makes placement asynchronous and is over-engineering for a team of 6. A requirement-by-requirement comparison gave DynamoDB 4 wins, PostgreSQL 1, 3 ties, and cost depends on volume.
+- **AI recommendation:** first A at "60%", which was a subjective judgment, not a calibrated number. Revised to B at about 65% once the benchmark was ruled out, because PostgreSQL's main risk (single-writer capacity) would stay unverified in the submission.
+- **Decision (Nicolás):** B, DynamoDB.
+- **Rationale (Nicolás's words, translated):** "Operations weigh more for 6 people, and exporting to S3/Athena for audit is a known pattern." Balance item holds `available` and `pending` together; the market key in the GSI is sharded for settlement; the outbox goes to D-03. Matches have known kick-off times, so the burst is predictable and capacity can be pre-warmed before big matches.
+- **Weakest point:** cost grows linearly with volume, and per-market settlement depends on a sharded, eventually consistent GSI. Pre-warming does not cover unscheduled spikes.
+- **What an interviewer may ask:** What happens to the second of two concurrent bets? Why not Postgres if the ledger is relational? What happens to the GSI when one market gets 500k bets? How much does it cost at 10x?
+
 ---
 
 ## Pending by section
@@ -46,7 +56,11 @@ Items deliberately deferred to the section where they belong.
 | P-01 | Odds representation in Go (decimal library vs scaled `int64`) | D-04 | D-01 |
 | P-02 | Ledger retention, hot window and archive (e.g. S3 Object Lock); volume is unknown (A-10) | operations.md | D-01 |
 | P-03 | How and how often the house balance is computed from insert-only postings | data-and-events.md | D-01 |
-| P-04 | About 6 row writes per placement, about 72k/s at burst, as an input to the database choice | D-02 | D-01 |
+| P-04 | About 6 row writes per placement, about 72k/s at burst, as an input to the database choice | D-02 (resolved: 3 items, 6 write units per placement) | D-01 |
+| P-05 | Cost formula for DynamoDB vs volume, with the 500 bets/s average marked as an assumption; verify on-demand and provisioned prices | operations.md | D-02 |
+| P-06 | Pre-warming before scheduled big matches (table and GSI); verify the DynamoDB warm throughput feature and on-demand scaling limits in AWS docs | operations.md | D-02 |
+| P-07 | Load test of placement plus settlement at about 20k transactions/s as rollout validation (no benchmark in this submission) | operations.md | D-02 |
+| P-08 | Outbox: DynamoDB Streams vs a separate outbox table | D-03 | D-02 |
 
 ---
 
@@ -83,6 +97,7 @@ Ordered by impact on the design. Each assumption is **Proposed** until Nicolás 
 | A-11 | Consumer guarantees | Consumers need per-user and per-market ordering, not global ordering, and want replay of recent history | Does any consumer need global order? How far back do they need to replay? | Proposed |
 | A-13 | Payout rounding | Payouts (stake x odds) are rounded down to the minor unit (centavo) | What is the rounding rule for payouts, and who keeps the remainder? | Proposed |
 | A-14 | Ledger retention layout | 5-year retention is met with a hot ledger plus an immutable archive; sizing deferred to operations (P-02) | What daily volume should we plan for? Which archive formats does the regulator accept? | Proposed |
+| A-15 | Predictable bursts | High-traffic matches are scheduled and known in advance, so capacity can be pre-warmed; unscheduled spikes are absorbed by on-demand scaling and retries | Do you have a calendar of high-traffic events? How often do unscheduled spikes happen? | Proposed |
 | A-12 | Bets per user per market | Unknown; credits for the same user in the same market can be coalesced into one balance write | How many bets does a typical user hold on one market? | Proposed |
 
 ---
