@@ -17,13 +17,36 @@ Entry template (decisions): Question · Options and implications · AI recommend
 
 | ID | Question | Status | Depends on |
 |----|----------|--------|------------|
-| D-01 | What is the source of truth for money? (double-entry append-only ledger vs balance row + journal vs event sourcing) | Open | - |
+| D-01 | What is the source of truth for money? | **Decided**: double-entry append-only ledger, user balance projected in the same transaction ([ADR-001](../docs/decisions/ADR-001-ledger-source-of-truth.md)) | - |
 | D-02 | How are stake debit and bet creation made atomic under concurrency? (conditional write vs row lock vs per-user serialization); drives the database choice | Open | D-01 |
 | D-03 | Idempotency model across placement, deposits, result ingestion and per-bet settlement | Open | D-01, D-02 |
 | D-04 | Odds acceptance policy: where the price is validated and what happens when it moved | Open | A-03 |
 | D-05 | Settlement and corrections: fan-out, checkpointing, result versioning, re-settlement via compensating entries, negative balance policy | Open | D-01, D-03, A-02 |
 
 Next after D-01..D-05: events and outbox guarantees, database choice (derived from D-01 and D-02).
+
+### D-01: Source of truth for money
+
+- **Options:** (A) double-entry append-only ledger with the user balance projected in the same transaction; (B) mutable balance row plus a single-entry journal; (C) event sourcing with the balance as a fold over events.
+- **Implications:** A makes "never lost, created, or paid twice" a checkable invariant (postings sum to zero) at about 6 rows per placement (about 72k row writes/s at the 12k/s burst). B needs about 4 rows (48k/s) but cannot prove conservation of money. C adds snapshots, lagging projections and 5 years of event schema evolution for a 6-person team.
+- **AI recommendation:** A, confidence about 80%.
+- **Decision (Nicolás):** A.
+- **Rationale (Nicolás's words, translated):** "The ledger is the source of truth and the user balance is updated in the same transaction; otherwise two bets at the same time could spend the same money." Stakes move to `pending_stakes`, so settlement is moving money between accounts and we always know how much is at stake. House accounts are insert-only and their balance is computed separately. Amounts are integer minor units (`int64` centavos), odds are decimal, never float.
+- **Weakest point:** write amplification (about 1.5x option B) feeds directly into D-02's database choice.
+- **What an interviewer may ask:** Why not event sourcing? How do you prove a balance? What if the projection and the postings disagree? Isn't the house account a hot spot?
+
+---
+
+## Pending by section
+
+Items deliberately deferred to the section where they belong.
+
+| ID | Item | Goes to | Origin |
+|----|------|---------|--------|
+| P-01 | Odds representation in Go (decimal library vs scaled `int64`) | D-04 | D-01 |
+| P-02 | Ledger retention, hot window and archive (e.g. S3 Object Lock); volume is unknown (A-10) | operations.md | D-01 |
+| P-03 | How and how often the house balance is computed from insert-only postings | data-and-events.md | D-01 |
+| P-04 | About 6 row writes per placement, about 72k/s at burst, as an input to the database choice | D-02 | D-01 |
 
 ---
 
@@ -58,6 +81,8 @@ Ordered by impact on the design. Each assumption is **Proposed** until Nicolás 
 | A-09 | Regulation and second currency | Regulatory reporting is consumed asynchronously from our events; the second country may require its own data residency, so currency and jurisdiction are part of the account key | What does the regulator need and how fast? Does the second currency mean a new country with data residency rules? | Proposed |
 | A-10 | Traffic shape | Daily volume unknown; we size for peak and burst figures; several popular markets can resolve at the same time at full time | What is daily volume? How many popular markets resolve at once? How is 99.95% measured? | Proposed |
 | A-11 | Consumer guarantees | Consumers need per-user and per-market ordering, not global ordering, and want replay of recent history | Does any consumer need global order? How far back do they need to replay? | Proposed |
+| A-13 | Payout rounding | Payouts (stake x odds) are rounded down to the minor unit (centavo) | What is the rounding rule for payouts, and who keeps the remainder? | Proposed |
+| A-14 | Ledger retention layout | 5-year retention is met with a hot ledger plus an immutable archive; sizing deferred to operations (P-02) | What daily volume should we plan for? Which archive formats does the regulator accept? | Proposed |
 | A-12 | Bets per user per market | Unknown; credits for the same user in the same market can be coalesced into one balance write | How many bets does a typical user hold on one market? | Proposed |
 
 ---
