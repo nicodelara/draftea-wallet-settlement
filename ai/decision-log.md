@@ -20,7 +20,7 @@ Entry template (decisions): Question · Options and implications · AI recommend
 | D-01 | What is the source of truth for money? | **Decided**: double-entry append-only ledger, user balance projected in the same transaction ([ADR-001](../docs/decisions/ADR-001-ledger-source-of-truth.md)) | - |
 | D-02 | How are stake debit and bet creation made atomic under concurrency, and in which database? | **Decided**: DynamoDB, one `TransactWriteItems` with a condition on the balance item ([ADR-002](../docs/decisions/ADR-002-dynamodb-atomic-placement.md)) | D-01 |
 | D-03 | Idempotency model and outbox | **Decided**: deterministic ledger transaction IDs as the guard; Kinesis Data Streams for DynamoDB as the outbox ([ADR-003](../docs/decisions/ADR-003-idempotency-and-outbox.md)) | D-01, D-02 |
-| D-04 | Odds acceptance policy: where the price is validated and what happens when it moved | Open | A-03 |
+| D-04 | Odds acceptance policy | **Decided**: accept equal or better odds, fail closed on stale odds, odds as scaled `int64` ([ADR-004](../docs/decisions/ADR-004-odds-policy.md)) | A-03 |
 | D-05 | Settlement and corrections: fan-out, checkpointing, result versioning, re-settlement via compensating entries, negative balance policy | Open | D-01, D-03, A-02 |
 
 Next after D-01..D-05: events and outbox guarantees, database choice (derived from D-01 and D-02).
@@ -56,6 +56,17 @@ Next after D-01..D-05: events and outbox guarantees, database choice (derived fr
 - **Weakest point:** consumers must handle duplicates and reorder by `user_seq`; public event schemas depend on a translator that must be kept in sync with the table design.
 - **What an interviewer may ask:** What happens if the client retries with a different stake? What if the translator is down for 3 days? How does a consumer detect a gap? Why not an explicit outbox table?
 
+### D-04: Odds policy
+
+- **Main risk named by the AI:** past-posting, that is, accepting a bet after a goal when the market should already be suspended. Any option needs near-real-time suspension state.
+- **Options (odds moved):** (A) reject on any change; (B) accept if the current odds are equal or better for the user and record the current odds, otherwise reject and return the new odds; (C) tolerance band.
+- **Options (feed slow or down):** (A) fail closed by freshness, so a market with stale odds is treated as suspended; (B) fail open with the last known odds; (C) synchronous call to the odds service per placement.
+- **Options (representation, P-01):** (A) scaled `int64` x10^4; (B) decimal library; (C) rational numerator and denominator.
+- **AI recommendation:** B (about 75%), A (about 80%), A (about 70%).
+- **Decision (Nicolás):** B, A, A. The client sends the odds it saw plus the odds version. The freshness threshold is a question for Draftea, not our number (A-17). The live bet delay is an assumption with a question for the authors (A-16).
+- **Weakest point:** stale-odds rejections may or may not count against 99.95% (P-14); fractional odds are rounded at ingestion.
+- **What an interviewer may ask:** What stops past-posting after a goal? What if the feed lags only for some markets? Why not a bet delay like other operators? Why integers and not a decimal type?
+
 ---
 
 ## Pending by section
@@ -77,6 +88,7 @@ Items deliberately deferred to the section where they belong.
 | P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md | D-03 |
 | P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-05 | D-03 |
 | P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md | D-03 |
+| P-14 | Whether placements rejected for stale odds or suspended markets count against the 99.95% placement availability SLO | operations.md | D-04 |
 
 ---
 
@@ -114,6 +126,8 @@ Ordered by impact on the design. Each assumption is **Proposed** until Nicolás 
 | A-13 | Payout rounding | Payouts (stake x odds) are rounded down to the minor unit (centavo) | What is the rounding rule for payouts, and who keeps the remainder? | Proposed |
 | A-14 | Ledger retention layout | 5-year retention is met with a hot ledger plus an immutable archive; sizing deferred to operations (P-02) | What daily volume should we plan for? Which archive formats does the regulator accept? | Proposed |
 | A-15 | Predictable bursts | High-traffic matches are scheduled and known in advance, so capacity can be pre-warmed; unscheduled spikes are absorbed by on-demand scaling and retries | Do you have a calendar of high-traffic events? How often do unscheduled spikes happen? | Proposed |
+| A-16 | Live bet delay | No in-play acceptance delay; past-posting is prevented by market suspension plus the odds freshness threshold, keeping p99 under 400 ms | Do you apply an in-play bet delay today? If so, how long, and does the 400 ms p99 exclude it? | Proposed |
+| A-17 | Odds freshness threshold | Configurable per market type (live vs pre-match); the value is set by Draftea, not by us | What maximum odds age is acceptable for live and for pre-match markets? | Proposed |
 | A-12 | Bets per user per market | Unknown; credits for the same user in the same market can be coalesced into one balance write | How many bets does a typical user hold on one market? | Proposed |
 
 ---
