@@ -19,7 +19,7 @@ Entry template (decisions): Question · Options and implications · AI recommend
 |----|----------|--------|------------|
 | D-01 | What is the source of truth for money? | **Decided**: double-entry append-only ledger, user balance projected in the same transaction ([ADR-001](../docs/decisions/ADR-001-ledger-source-of-truth.md)) | - |
 | D-02 | How are stake debit and bet creation made atomic under concurrency, and in which database? | **Decided**: DynamoDB, one `TransactWriteItems` with a condition on the balance item ([ADR-002](../docs/decisions/ADR-002-dynamodb-atomic-placement.md)) | D-01 |
-| D-03 | Idempotency model across placement, deposits, result ingestion and per-bet settlement | Open | D-01, D-02 |
+| D-03 | Idempotency model and outbox | **Decided**: deterministic ledger transaction IDs as the guard; Kinesis Data Streams for DynamoDB as the outbox ([ADR-003](../docs/decisions/ADR-003-idempotency-and-outbox.md)) | D-01, D-02 |
 | D-04 | Odds acceptance policy: where the price is validated and what happens when it moved | Open | A-03 |
 | D-05 | Settlement and corrections: fan-out, checkpointing, result versioning, re-settlement via compensating entries, negative balance policy | Open | D-01, D-03, A-02 |
 
@@ -45,6 +45,17 @@ Next after D-01..D-05: events and outbox guarantees, database choice (derived fr
 - **Weakest point:** cost grows linearly with volume, and per-market settlement depends on a sharded, eventually consistent GSI. Pre-warming does not cover unscheduled spikes.
 - **What an interviewer may ask:** What happens to the second of two concurrent bets? Why not Postgres if the ledger is relational? What happens to the GSI when one market gets 500k bets? How much does it cost at 10x?
 
+### D-03: Idempotency and outbox
+
+- **Options (idempotency):** (A) the ledger transaction ID, derived from the idempotency key, is the guard (`attribute_not_exists` in the same `TransactWriteItems`); (B) a separate store such as Redis `SETNX` checked before writing; (C) queue-level dedupe (SQS FIFO, 5-minute window) or DynamoDB `ClientRequestToken` (about 10 minutes).
+- **Options (outbox):** (A) change data capture on the insert-only ledger items plus a translator to versioned public events; (B) an explicit outbox item in the same transaction (+1 item, +2 write units per placement); (C) dual write, a known anti-pattern that loses or invents events.
+- **Options (CDC stream, verified in AWS docs):** DynamoDB Streams keeps 24 hours, allows 2 consumers per shard, preserves per-item order and has no duplicates. Kinesis Data Streams for DynamoDB keeps up to 1 year, allows 5 consumers per shard (20 with enhanced fan-out), can deliver out of order and with occasional duplicates, and feeds Firehose to S3 natively.
+- **AI recommendation:** idempotency A (about 80%), outbox A (about 70%), Kinesis Data Streams for DynamoDB (about 70%). Correction raised by the AI: no stream retention covers 5 years, so regulatory re-reads come from the ledger and its S3 archive, not from the stream.
+- **Decision (Nicolás):** idempotency A, outbox A over Kinesis Data Streams for DynamoDB, 7-day retention.
+- **Rationale (Nicolás's words, translated):** Key mandatory with a request hash, and the same key with another payload returns an error. Rejections are stored with a 24-hour TTL "so the same key always gets the same answer and a retry does not end up accepted at different odds". Deposits: the same provider ID with another amount is not credited and raises an alert; chargebacks are compensating entries. Results: the same version with different content raises an alert instead of being silently discarded. Double payment: besides `settle#bet#version`, the bet moves from `open` to `settled` in the same transaction, a double defense. "Seven days in Kinesis is enough to recover a fallen consumer; the long term lives in S3 via Firehose. We don't pay for a year." Ordering uses `user_seq`, not the timestamp.
+- **Weakest point:** consumers must handle duplicates and reorder by `user_seq`; public event schemas depend on a translator that must be kept in sync with the table design.
+- **What an interviewer may ask:** What happens if the client retries with a different stake? What if the translator is down for 3 days? How does a consumer detect a gap? Why not an explicit outbox table?
+
 ---
 
 ## Pending by section
@@ -61,6 +72,11 @@ Items deliberately deferred to the section where they belong.
 | P-06 | Pre-warming before scheduled big matches (table and GSI); verify the DynamoDB warm throughput feature and on-demand scaling limits in AWS docs | operations.md | D-02 |
 | P-07 | Load test of placement plus settlement at about 20k transactions/s as rollout validation (no benchmark in this submission) | operations.md | D-02 |
 | P-08 | Outbox: DynamoDB Streams vs a separate outbox table | D-03 | D-02 |
+| P-09 | GSI lag at market suspension: a bet accepted just before suspension must not be left unsettled (eventually consistent market GSI) | D-05 | D-02 |
+| P-10 | Transport to consumers (Kinesis fan-out vs EventBridge vs SNS/SQS), public event catalog and schema versioning | data-and-events.md | D-03 |
+| P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md | D-03 |
+| P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-05 | D-03 |
+| P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md | D-03 |
 
 ---
 
