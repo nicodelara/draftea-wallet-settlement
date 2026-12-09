@@ -17,7 +17,10 @@ Every balance change must be explainable to a regulator and kept immutable for 5
 Option 1. Every money movement is a ledger transaction with two or more postings that sum to zero per currency. Postings are never updated or deleted, and corrections are new compensating transactions.
 
 - **User balance is synchronous.** The user's `available` balance is updated in the same database transaction as the postings, so two concurrent bets cannot spend the same money.
-- **Stakes are held in an account.** An accepted stake moves from `user:available` to `user:pending_stakes`. Settlement moves it to `house:revenue` (loss) or back to the user (void), and the win amount is paid from `house:payouts`. We always know how much money is in play.
+- **Stakes are held in an account.** An accepted stake moves from `user:available` to `user:pending_stakes`, so we always know how much money is in play. Settlement then moves money between accounts:
+  - **Win:** the stake returns from `user:pending_stakes` to `user:available`, and the winnings (payout minus stake) move from `house:payouts` to `user:available`.
+  - **Loss:** the stake moves from `user:pending_stakes` to `house:revenue`.
+  - **Void:** the stake returns from `user:pending_stakes` to `user:available`.
 - **House accounts are insert-only.** House postings are appended without a running balance, and their balance is computed separately, so house accounts are never a write hot spot.
 - **Amounts** are integer minor units (`int64`, centavos) with the currency on the account. Odds are decimal. Floats are never used. Payout rounding is an assumption (round down to the centavo).
 
