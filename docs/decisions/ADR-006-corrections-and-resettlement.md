@@ -28,7 +28,7 @@ Each bet stores `effective_version`, the result version whose postings are curre
 ### Re-settlement: reversal plus new settlement, only for bets whose outcome changed
 
 - When a correction `v` arrives, the coordinator from ADR-005 walks the market's bets (the GSI must include settled bets, see `docs/data-and-events.md`). It compares each bet's outcome under `p` and under `v`. A bet whose outcome did not change gets no write and keeps `effective_version = p`.
-- A bet whose outcome changed is re-settled in one `TransactWriteItems` with 4 items, about 8 write units:
+- A bet whose outcome changed is re-settled in one `TransactWriteItems` with 4 items, about 9 write units including the GSI update:
   - the reversal of the postings in effect (`reverse#<bet_id>#<p>`);
   - the new settlement (`settle#<bet_id>#<v>`);
   - the balance item;
@@ -53,7 +53,7 @@ Each bet stores `effective_version`, the result version whose postings are curre
 - `market.result_corrected`: market, previous version, new version, number of affected bets.
 - `bet.settlement_corrected`, one per bet whose outcome changed: bet, user, previous and new outcome and payout, the reversal and new transaction IDs, and `user_seq`.
 - The original `bet.settled` event is never edited or retracted. Consumers (notifications, bonuses, risk, regulatory) apply the correction on top of it. Bets whose outcome did not change emit nothing.
-- The translator derives both events from the `reverse#` and `settle#` ledger items committed in the same transaction (ADR-003). The full schemas belong in the event catalog (P-10).
+- `bet.settlement_corrected` is derived from the `settle#<bet_id>#<v>` item alone, which carries `supersedes_tx` and the previous outcome and payout. The AWS docs warn that stream records of one transaction can arrive separately, so no event depends on joining two records. The full schemas belong in the event catalog (P-10).
 
 ## Questions for Draftea (assumption A-02)
 
@@ -66,7 +66,7 @@ Each bet stores `effective_version`, the result version whose postings are curre
 ## What we give up
 
 - A user can see a negative balance in the app, with UX and regulatory implications we do not know yet.
-- Re-settlement costs 8 write units instead of 6, which is acceptable because corrections are rare.
+- Re-settlement costs 9 write units instead of 7, which is acceptable because corrections are rare.
 - Comparing outcomes per bet adds logic to the coordinator, and it is tested per bet type (single bets only, A-01).
 - Downstream teams must handle a correction event instead of a simpler "replace" model.
 

@@ -29,7 +29,7 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 ### D-01: Source of truth for money
 
 - **Options:** (A) double-entry append-only ledger with the user balance projected in the same transaction; (B) mutable balance row plus a single-entry journal; (C) event sourcing with the balance as a fold over events.
-- **Implications:** A makes "never lost, created, or paid twice" a checkable invariant (postings sum to zero) at about 6 rows per placement (about 72k row writes/s at the 12k/s burst). B needs about 4 rows (48k/s) but cannot prove conservation of money. C adds snapshots, lagging projections and 5 years of event schema evolution for a 6-person team.
+- **Implications:** A makes "never lost, created, or paid twice" a checkable invariant (postings sum to zero) at about 6 rows per placement (about 72k row writes/s at the 12k/s burst; 7 write units and 84k/s once the GSI write is counted, see data-and-events). B needs about 4 rows (48k/s) but cannot prove conservation of money. C adds snapshots, lagging projections and 5 years of event schema evolution for a 6-person team.
 - **AI recommendation:** A, confidence about 80%.
 - **Decision (Nicolás):** A.
 - **Rationale (Nicolás's words, translated):** "The ledger is the source of truth and the user balance is updated in the same transaction; otherwise two bets at the same time could spend the same money." Stakes move to `pending_stakes`, so settlement is moving money between accounts and we always know how much is at stake. House accounts are insert-only and their balance is computed separately. Amounts are integer minor units (`int64` centavos), odds are decimal, never float.
@@ -72,7 +72,7 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 ### D-05: Normal settlement
 
 - **Scope:** normal settlement only. Corrections, negative balances and out-of-order results moved to D-06.
-- **Numbers:** 95% of 500k bets in 60 s is about 7.9k settlements/s (N-01). Each one costs about 6 write units, so about 47k WRU/s, plus 72k WRU/s if a goal burst overlaps (about 120k WRU/s).
+- **Numbers:** 95% of 500k bets in 60 s is about 7.9k settlements/s (N-01). Each one costs about 7 write units with the GSI update, so about 55k WRU/s, plus 84k WRU/s if a goal burst overlaps (about 140k WRU/s; corrected from 6, 47k, 72k and 120k when the GSI write was counted).
 - **Options (5.1 fan-out and crash recovery):** (A) one sequential worker: 83 to 166 minutes at 10 to 20 ms per transaction; (B) a coordinator reads the GSI shards and enqueues batches of about 100 bets to SQS for a worker pool. The bet state and `settle#<bet>#<version>` are the checkpoint, so redelivery and a coordinator restart are harmless; (C) Step Functions Distributed Map: managed retries and visibility, but another service and a per-transition cost, with no new correctness.
 - **Options (5.2 coexisting with the burst):** (A) fixed rate cap of about 8k/s and capacity pre-warmed for the sum; (B) adaptive brake giving placement priority; (C) separate table or region, which does not help because the balance item is shared.
 - **Options (5.3 bets in flight at suspension, P-09):** (A) grace period before reading the GSI, with no AWS bound on GSI lag; (B) per-shard counters in the placement transaction, +33% write units on placement; (C) a stream consumer settles any bet on an already resolved market, plus a second GSI pass at 5 minutes.
@@ -86,13 +86,22 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 
 - **Scope:** re-settling a bet already settled (P-12), negative balances, out-of-order results. Business rules stay as questions for Draftea (A-02).
 - **Key change raised by the AI:** the `open` to `settled` guard from D-03 and D-05 cannot express a second settlement. The guard becomes the result version: each bet stores `effective_version`, and a version is applied only if it is higher than the one in effect.
-- **Options (6.1 re-settlement, P-12):** (A) reversal plus new settlement in one transaction, 4 items, about 8 write units; (B) one adjustment entry for the difference, harder to audit and error-prone across void, win and loss; (C) reopen the bet and rerun D-05, two steps with a crash window that leaves an open bet with money moved.
+- **Options (6.1 re-settlement, P-12):** (A) reversal plus new settlement in one transaction, 4 items, about 9 write units with the GSI; (B) one adjustment entry for the difference, harder to audit and error-prone across void, win and loss; (C) reopen the bet and rerun D-05, two steps with a crash window that leaves an open bet with money moved.
 - **Options (6.2 negative balance):** (A) negative `available` as debt; only the clawback path skips the balance condition, and existing conditions block spending; (B) cap the clawback and the house absorbs the rest, which decides for the business and invites quick withdrawals; (C) separate `user:receivable` account, cleaner but every credit path must pay down debt first.
 - **Options (6.3 out of order):** (A) highest provider version per market wins, conditional write on the result item; (B) provider timestamp, fragile; (C) arrival order, wrong by definition. Rejected: checking the market version inside every settlement transaction (hot item at about 8k/s).
 - **AI recommendation:** A (about 75%), A (about 60%, real doubt with C), A (about 75%).
 - **Decision (Nicolás):** A, A, A, with three adjustments: re-settle only the bets whose outcome changed; correction events for downstream are new events and old events are never edited; align ADR-003 and ADR-005 with the version guard.
 - **Weakest point:** depends on the provider sending a version per result (A-02); a negative balance may have UX or regulatory implications we do not know.
 - **What an interviewer may ask:** A correction arrives after the winner withdrew: what happens? v3 arrives before v2? What do notifications and bonuses receive? Why not net the difference? Who absorbs the loss?
+
+### Data and events: P-03, P-10, P-16
+
+- **Market GSI (P-16), options:** (A) one GSI with all bets, sort key `bet#<id>`, projecting what the settlement worker needs; (B) status in the sort key, which re-indexes on every settlement; (C) a second, sparse open-bets GSI, +1 write unit per placement in the burst. AI recommendation A (about 75%).
+- **House balance (P-03), options:** (A) official daily from Athena, which also proves the zero-sum invariant, plus an indicative intraday stream aggregate; (B) exact real-time via a dedupe item plus sharded counters, about 4 more write units per posting; (C) daily only. AI recommendation A (about 65%).
+- **Transport (P-10), options:** (A) consumers read CDC directly, which leaks the table layout; (B) translator to a public Kinesis stream with enhanced fan-out; (C) EventBridge, with no ordering and a regional `PutEvents` quota to raise. AI recommendation B (about 70%).
+- **Decision (Nicolás):** A, A, B. Market events (result, correction, settled) are partitioned and ordered by `market_id`, not by `user_id`. Schema evolution stays descriptive with JSON (envelope, additive changes within a major, a new major in parallel for breaking changes); not opened as a decision.
+- **Correction raised by the AI:** ADR-001, ADR-002 and ADR-005 counted 6 write units per placement and missed the GSI write. Verified in the AWS docs: index writes are charged separately (1 per entry up to 1 KB, 2 if an indexed key changes), and GSI write capacity shortfalls throttle the base table. New figures: placement 7, settlement 7, re-settlement 9, burst about 84k WRU/s, combined worst case about 140k WRU/s. Also verified: stream records of one transaction can arrive separately, so every public event is derived from a single item.
+- **Weakest point:** whether the GSI write inside a transaction is doubled is not stated in the docs (P-18); the intraday house balance is approximate.
 
 ---
 
@@ -104,21 +113,22 @@ Items deliberately deferred to the section where they belong.
 |----|------|---------|--------|
 | P-01 | Odds representation in Go (decimal library vs scaled `int64`) | D-04 | D-01 |
 | P-02 | Ledger retention, hot window and archive (e.g. S3 Object Lock); volume is unknown (A-10) | operations.md | D-01 |
-| P-03 | How and how often the house balance is computed from insert-only postings | data-and-events.md | D-01 |
+| P-03 | How and how often the house balance is computed from insert-only postings | data-and-events.md (resolved: daily official via Athena, indicative intraday) | D-01 |
 | P-04 | About 6 row writes per placement, about 72k/s at burst, as an input to the database choice | D-02 (resolved: 3 items, 6 write units per placement) | D-01 |
 | P-05 | Cost formula for DynamoDB vs volume, with the 500 bets/s average marked as an assumption; verify on-demand and provisioned prices | operations.md | D-02 |
 | P-06 | Pre-warming before scheduled big matches (table and GSI); verify the DynamoDB warm throughput feature and on-demand scaling limits in AWS docs | operations.md | D-02 |
 | P-07 | Load test of placement plus settlement at about 20k transactions/s as rollout validation (no benchmark in this submission) | operations.md | D-02 |
 | P-08 | Outbox: DynamoDB Streams vs a separate outbox table | D-03 | D-02 |
 | P-09 | GSI lag at market suspension: a bet accepted just before suspension must not be left unsettled (eventually consistent market GSI) | D-05 (resolved: stream safety net plus 0-open-bets check) | D-02 |
-| P-10 | Transport to consumers (Kinesis fan-out vs EventBridge vs SNS/SQS), public event catalog and schema versioning | data-and-events.md | D-03 |
+| P-10 | Transport to consumers (Kinesis fan-out vs EventBridge vs SNS/SQS), public event catalog and schema versioning | data-and-events.md (resolved: public Kinesis stream, user events by `user_id`, market events by `market_id`) | D-03 |
 | P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md | D-03 |
 | P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-06 (resolved: the guard becomes the result version, `effective_version` on the bet) | D-03 |
 | P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md | D-03 |
 | P-14 | Whether placements rejected for stale odds or suspended markets count against the 99.95% placement availability SLO | operations.md | D-04 |
 | P-15 | Alarms for settlement: market not at 0 open bets 5 minutes after the result, settlement DLQ depth, Kinesis `IteratorAge` | operations.md | D-05 |
-| P-16 | GSI must include settled bets so corrections can find them; event schemas for `market.result_corrected`, `bet.settlement_corrected`, `balance.went_negative` | data-and-events.md | D-06 |
+| P-16 | GSI must include settled bets so corrections can find them; event schemas for `market.result_corrected`, `bet.settlement_corrected`, `balance.went_negative` | data-and-events.md (resolved: one GSI with all bets; event schemas in the catalog) | D-06 |
 | P-17 | Alarms for corrections: re-settlement not finished, negative balances count and amount | operations.md | D-06 |
+| P-18 | Measure with `ReturnConsumedCapacity` whether the GSI write inside a transaction costs 1 or 2 write units; pre-warm GSI write capacity separately | operations.md (load test, P-07) | data-and-events |
 
 ---
 
@@ -159,6 +169,7 @@ Ordered by impact on the design. Each assumption is **Proposed** until Nicolás 
 | A-16 | Live bet delay | No in-play acceptance delay; past-posting is prevented by market suspension plus the odds freshness threshold, keeping p99 under 400 ms | Do you apply an in-play bet delay today? If so, how long, and does the 400 ms p99 exclude it? | Proposed |
 | A-17 | Odds freshness threshold | Configurable per market type (live vs pre-match); the value is set by Draftea, not by us | What maximum odds age is acceptable for live and for pre-match markets? | Proposed |
 | A-12 | Bets per user per market | Unknown; credits for the same user in the same market can be coalesced into one balance write | How many bets does a typical user hold on one market? | Proposed |
+| A-18 | House exposure in real time | The exact house balance is computed daily; intraday figures are approximate | Does risk or finance need exact house exposure in real time? | Proposed |
 
 ---
 
