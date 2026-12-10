@@ -83,7 +83,7 @@ sequenceDiagram
     P->>D: put rejection rej#client_key (TTL 24 h)
     P-->>C: rejected + current odds
   else accepted
-    P->>D: TransactWriteItems: balance (available >= stake), tx place#user#key (not exists), bet (not exists)
+    P->>D: TransactWriteItems: balance#currency (exists, available >= stake), tx place#user#key (not exists), bet (not exists)
     alt committed
       D-->>P: ok
       P-->>C: accepted (bet_id, accepted odds)
@@ -93,7 +93,7 @@ sequenceDiagram
       P-->>C: same answer as the first request (ADR-003)
     else insufficient funds
       D-->>P: condition failed on balance
-      P-->>C: rejected: insufficient funds
+      P-->>C: rejected: insufficient funds, or currency_mismatch if the user has no balance in the bet's currency
     end
   end
 ```
@@ -119,7 +119,7 @@ sequenceDiagram
   end
   Q->>W: batch
   loop each bet, token bucket ~8k/s
-    W->>D: TransactWriteItems: balance, tx settle#bet#v (not exists), bet (effective_version absent)
+    W->>D: TransactWriteItems: balance#bet currency, tx settle#bet#v (not exists), bet (effective_version absent)
   end
   W->>Q: delete message
   Co->>D: after second GSI pass, 0 open bets: state = settled
@@ -162,7 +162,7 @@ src/
     settlement-worker/  late-bet-consumer/  event-translator/
   internal/
     ledger/                 postings, transaction IDs, zero-sum check
-    wallet/                 balance item, conditions, clawback path
+    wallet/                 balance item per currency, conditions, clawback path
     bet/                    bet item, version guard, outcome per result
     odds/                   in-memory feed, acceptance rule, scaled int64
     settlement/             coordinator and worker logic, rate cap

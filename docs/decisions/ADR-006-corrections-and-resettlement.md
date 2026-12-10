@@ -31,7 +31,7 @@ Each bet stores `effective_version`, the result version whose postings are curre
 - A bet whose outcome changed is re-settled in one `TransactWriteItems` with 4 items, about 9 write units including the GSI update:
   - the reversal of the postings in effect (`reverse#<bet_id>#<p>`);
   - the new settlement (`settle#<bet_id>#<v>`);
-  - the balance item;
+  - the balance item of the bet's currency;
   - the bet item, under the re-settlement condition.
 - It is all or nothing. The ledger reads "paid X, reversed X, paid Y". Each effective version is reversed at most once because versions only grow.
 

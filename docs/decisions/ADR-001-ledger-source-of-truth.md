@@ -21,8 +21,9 @@ Option 1. Every money movement is a ledger transaction with two or more postings
   - **Win:** the stake returns from `user:pending_stakes` to `user:available`, and the winnings (payout minus stake) move from `house:payouts` to `user:available`.
   - **Loss:** the stake moves from `user:pending_stakes` to `house:revenue`.
   - **Void:** the stake returns from `user:pending_stakes` to `user:available`.
+- **Currency is part of the balance key** (A-09, decided 2026-12-10): one balance item per user and currency (`balance#<currency>`), because a second currency is expected within 12 months and changing the key now is cheap while migrating it later with live data is not. Placement and settlement validate that the bet's currency matches an existing account, and the zero-sum rule holds per currency.
 - **House accounts are insert-only.** House postings are appended without a running balance, and their balance is computed separately, so house accounts are never a write hot spot.
-- **Amounts** are integer minor units (`int64`, centavos) with the currency on the account. Odds are decimal. Floats are never used. Payout rounding is an assumption (round down to the centavo).
+- **Amounts** are integer minor units (`int64`, centavos) with the currency on every posting and balance item. Odds are decimal. Floats are never used. Payout rounding is an assumption (round down to the centavo).
 
 ## What we give up
 

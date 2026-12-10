@@ -24,7 +24,7 @@ A placement must debit the stake and create the bet atomically. Two concurrent b
 
 Option 2. A placement is one `TransactWriteItems` of 3 items:
 
-- **Balance item.** It holds `available` and `pending` together, updated with `available = available - stake, pending = pending + stake` under the condition `available >= stake`. One item means one condition and one point of contention per user.
+- **Balance item.** One per user and currency (`SK balance#<currency>`, A-09). It holds `available` and `pending_stakes` together, updated with `available = available - stake, pending_stakes = pending_stakes + stake` under the conditions `attribute_exists` and `available >= stake`. A bet in a currency the user has no balance item for fails the condition and is rejected as `currency_mismatch`. One item means one condition and one point of contention per user and currency.
 - **Ledger transaction item** with its postings embedded (ADR-001).
 - **Bet item.**
 

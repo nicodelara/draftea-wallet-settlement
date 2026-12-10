@@ -14,12 +14,14 @@
 
 | Item | PK | SK | Main attributes | Written by |
 |---|---|---|---|---|
-| Balance | `user#<id>` | `balance` | `available`, `pending_stakes`, `user_seq`, `currency` | Every money movement, in the same transaction |
-| Ledger transaction | `user#<id>` | `tx#<tx_id>` | `user_seq`, `type`, embedded postings (account, amount in centavos), `created_at`; for a re-settlement, `supersedes_tx` and the previous outcome and payout | Insert-only, `attribute_not_exists` (ADR-003) |
-| Bet | `bet#<id>` | `bet` | `user_id`, `market_id`, `gsi_pk`, selection, stake, accepted odds and version, `status`, `effective_version` | Placement, settlement, re-settlement |
+| Balance (one per user and currency) | `user#<id>` | `balance#<currency>` (today `balance#MXN`) | `available`, `pending_stakes`, `user_seq`, `currency` (equals the key suffix) | Every money movement in that currency, in the same transaction |
+| Ledger transaction | `user#<id>` | `tx#<tx_id>` | `user_seq`, `type`, embedded postings (account, currency, amount in centavos), `created_at`; for a placement, `bet_id` and `request_hash`; for a re-settlement, `supersedes_tx` and the previous outcome and payout | Insert-only, `attribute_not_exists` (ADR-003) |
+| Bet | `bet#<id>` | `bet` | `user_id`, `market_id`, `gsi_pk`, selection, `currency`, stake, accepted odds and version, `status`, `outcome`, `payout`, `effective_version` | Placement, settlement, re-settlement |
 | Market result | `market#<id>` | `result#<version>` | Outcome per selection, received payload hash | Insert-only per version (ADR-003) |
 | Market state | `market#<id>` | `state` | `result_version` (highest seen), `status` (`open`, `suspended`, `resolved`, `settled`) | Conditional `result_version < :v` (ADR-006) |
 | Placement rejection | `user#<id>` | `rej#<client_key>` | Request hash, reason, current odds; TTL 24 hours | Rejected placements (ADR-003) |
+
+**Currency (A-09, decided 2026-12-10).** The currency is part of the balance key, so a second currency is a new item, not a migration. A bet stores the currency it was placed in. Placement and settlement address `balance#<bet currency>` only: a placement in a currency the user has no balance item for is rejected (`currency_mismatch`), and settlement credits the currency stored on the bet. Every posting carries its currency, and a transaction sums to zero per currency. House accounts are per currency because their postings carry it.
 
 Transaction IDs: `place#<user>#<client_key>`, `deposit#<provider_id>`, `settle#<bet>#<version>`, `reverse#<bet>#<version>`, plus withdrawal IDs derived the same way. House accounts (`house:revenue`, `house:payouts`) exist only as postings inside ledger transactions, so there is no hot house item (ADR-001).
 
@@ -27,7 +29,7 @@ Transaction IDs: `place#<user>#<client_key>`, `deposit#<provider_id>`, `settle#<
 
 - `gsi_pk = market#<id>#<shard>`, with the shard derived from a hash of the bet ID; sort key `bet#<id>`.
 - **It holds every bet, open and settled.** A correction needs the settled ones (P-16). On first resolution all bets are open, so nothing is wasted.
-- Projection `INCLUDE`: `user_id`, selection, stake, accepted odds, `status`, `effective_version`. A settlement worker computes the outcome from the index entry and writes directly, which saves one `GetItem` per bet (500k reads per big market).
+- Projection `INCLUDE`: `user_id`, `currency`, selection, stake, accepted odds, `status`, `outcome`, `effective_version` (`currency` and `outcome` are two more small attributes; the size estimate below is to verify). A settlement worker computes the outcome from the index entry and writes directly, which saves one `GetItem` per bet (500k reads per big market).
 - Index entries are about 100 to 200 bytes including the 100 bytes of overhead per index item. A full pass over a 500k-bet market is about 50 to 100 MB, which is about 6k to 12k read units at eventually consistent cost. That makes the 5-minute "0 open bets" pass from ADR-005 cheap.
 - Rejected alternatives: status in the sort key makes every settlement delete and re-insert the index entry; a second, sparse open-bets index adds a write to every placement during the burst.
 
@@ -47,8 +49,8 @@ At the 12k/s burst that is about **84k WRU/s** for placement. Settlement at 7.9k
 
 | Pattern | Rate | How |
 |---|---|---|
-| Place a bet | up to 12k/s | `TransactWriteItems`: balance (condition `available >= stake`), ledger transaction (`attribute_not_exists`), bet (`attribute_not_exists`) |
-| Read the balance | 80k/s sustained, 240k/s burst | `GetItem` on the balance item; strongly consistent at placement, eventually consistent for display (A-08) |
+| Place a bet | up to 12k/s | `TransactWriteItems`: balance `balance#<bet currency>` (condition `attribute_exists` and `available >= stake`), ledger transaction (`attribute_not_exists`), bet (`attribute_not_exists`) |
+| Read the balance | 80k/s sustained, 240k/s burst | `GetItem` on the balance item of one currency; strongly consistent at placement, eventually consistent for display (A-08) |
 | Settle a market | 7.9k bets/s | Query `by_market` per shard, then one transaction per bet (ADR-005) |
 | Re-settle after a correction | rare | Query `by_market`, re-settle only the bets whose outcome changed (ADR-006) |
 | User statement | low | Query `PK = user#<id>`, `SK begins_with tx#` |
@@ -63,7 +65,7 @@ At the 12k/s burst that is about **84k WRU/s** for placement. Settlement at 7.9k
 
 ## House balance (P-03)
 
-- **Official, daily:** an Athena job over the S3 export sums postings per house account. It also proves the global invariant: all postings sum to zero, and every user's projected balance equals the sum of their postings. A mismatch pages on-call.
+- **Official, daily:** an Athena job over the S3 export sums postings per house account. It also proves the global invariant: all postings sum to zero per currency, and every user's projected balance equals the sum of their postings. A mismatch pages on-call.
 - **Indicative, intraday:** a stream consumer aggregates house postings per minute for risk and finance dashboards. Kinesis can duplicate records, so this number is labelled approximate.
 - Not done: an exact real-time house balance, which would cost about 4 more write units per posting. Question for Draftea (A-18): does anyone need exact house exposure in real time?
 
@@ -88,11 +90,11 @@ There is no global order, and no order between partitions. A consumer can see `b
 
 | Event | Partition | Source item | Key fields |
 |---|---|---|---|
-| `deposit.credited` | user | ledger `deposit#` | amount, provider ID, `user_seq` |
+| `deposit.credited` | user | ledger `deposit#` | amount, currency, provider ID, `user_seq` |
 | `deposit.reversed` | user | ledger reversal | amount, original deposit, reason |
 | `withdrawal.requested`, `.completed`, `.released` | user | ledger withdrawal transactions | amount, state (A-05) |
-| `bet.placed` | user | ledger `place#` | bet ID, market, selection, stake, accepted odds and version |
-| `bet.settled` | user | ledger `settle#` | outcome (`won`, `lost`, `void`), payout, result version |
+| `bet.placed` | user | ledger `place#` | bet ID, market, selection, stake, currency, accepted odds and version |
+| `bet.settled` | user | ledger `settle#` | outcome (`won`, `lost`, `void`), payout, currency, result version |
 | `bet.settlement_corrected` | user | ledger `settle#` with `supersedes_tx` | previous and new outcome and payout, reversal and new transaction IDs |
 | `balance.went_negative` | user | ledger clawback leaving `available < 0` | balance, cause transaction |
 | `market.result_received` | market | `result#<version>` | version, outcome per selection |
