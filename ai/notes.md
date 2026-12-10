@@ -3,6 +3,8 @@
 
 Nicolás made every decision. For each open question the AI proposed 2 or 3 options with costs, failure modes and numbers and a recommendation with a confidence; he chose, adjusted or overruled it. Each outcome went to [`decision-log.md`](decision-log.md). The specs ([`specs/`](../specs)) came before the code.
 
+Besides this conversation, I used a separate AI assistant for preparation and second opinions while reviewing options; decisions and deliverables were made in the conversation included here.
+
 ## Where the AI was wrong or shallow
 
 - **Provider timestamps (O-3).** The AI used provider timestamps for odds staleness, though the design had rejected them for result ordering (ADR-006). Nicolás corrected it: the lag is measured with our own clocks.
