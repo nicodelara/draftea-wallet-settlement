@@ -1,6 +1,6 @@
 # ADR-003: Idempotency through ledger transaction IDs, outbox through Kinesis
 
-**Status:** Accepted
+**Status:** Accepted. The settlement guard was amended by ADR-006.
 
 ## Context
 
@@ -23,7 +23,7 @@ Four inputs can repeat: client retries of a placement, duplicate deposit confirm
 | Placement | `place#<user_id>#<client_key>` | Key is mandatory. A request hash is stored, and the same key with another payload returns an error. Rejections are stored with a 24-hour TTL, so the same key always gets the same answer and a retry never ends up accepted at different odds. |
 | Deposit | `deposit#<provider_confirmation_id>` | The same provider ID with another amount is not credited and raises an alert. Chargebacks are compensating entries. |
 | Result | `result#<market_id>#<version>` | The same version with different content raises an alert and is never silently discarded. |
-| Settlement | `settle#<bet_id>#<result_version>` | In the same transaction the bet moves from `open` to `settled` under a condition. This is a second, independent guard against double payment. |
+| Settlement | `settle#<bet_id>#<result_version>` | In the same transaction the bet item is updated under a version condition: the bet's `effective_version` must be absent or lower than the result version (ADR-006). This is a second, independent guard against double payment, and it also allows a correction to re-settle the bet. A re-settlement adds `reverse#<bet_id>#<previous_version>`. |
 
 **The outbox is change data capture on the ledger.** Ledger items are insert-only, so every committed item is already a domain fact. Kinesis Data Streams for DynamoDB is used with 7-day retention, which is enough to recover a consumer that was down. A translator publishes versioned public events, and Firehose archives the stream to S3 for the long term. Consumers order events per user with `user_seq`, which is incremented on the balance item in every transaction. They do not use `ApproximateCreationDateTime`, and they deduplicate by transaction ID.
 

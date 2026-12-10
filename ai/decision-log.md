@@ -22,7 +22,7 @@ Entry template (decisions): Question · Options and implications · AI recommend
 | D-03 | Idempotency model and outbox | **Decided**: deterministic ledger transaction IDs as the guard; Kinesis Data Streams for DynamoDB as the outbox ([ADR-003](../docs/decisions/ADR-003-idempotency-and-outbox.md)) | D-01, D-02 |
 | D-04 | Odds acceptance policy | **Decided**: accept equal or better odds, fail closed on stale odds, odds as scaled `int64` ([ADR-004](../docs/decisions/ADR-004-odds-policy.md)) | A-03 |
 | D-05 | Normal settlement: fan-out of up to 500k bets without hurting the placement burst, and bets in flight at suspension (P-09) | **Decided**: coordinator + SQS workers, fixed rate cap plus a minimal brake, stream safety net; market `settled` only at 0 open bets ([ADR-005](../docs/decisions/ADR-005-settlement-fan-out.md)) | D-01, D-02, D-03 |
-| D-06 | Corrections and re-settlement (compensating entries), negative balance policy, out-of-order results (P-12) | Open | D-03, D-05, A-02 |
+| D-06 | Corrections and re-settlement (compensating entries), negative balance policy, out-of-order results (P-12) | **Decided**: version guard per bet, reversal plus new settlement only for bets whose outcome changed, negative balance as debt, highest result version wins, new correction events ([ADR-006](../docs/decisions/ADR-006-corrections-and-resettlement.md)) | D-03, D-05, A-02 |
 
 D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corrections are not mixed: D-05 covers normal settlement, D-06 covers corrections, negative balances and out-of-order results.
 
@@ -54,6 +54,7 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 - **AI recommendation:** idempotency A (about 80%), outbox A (about 70%), Kinesis Data Streams for DynamoDB (about 70%). Correction raised by the AI: no stream retention covers 5 years, so regulatory re-reads come from the ledger and its S3 archive, not from the stream.
 - **Decision (Nicolás):** idempotency A, outbox A over Kinesis Data Streams for DynamoDB, 7-day retention.
 - **Rationale (Nicolás's words, translated):** Key mandatory with a request hash, and the same key with another payload returns an error. Rejections are stored with a 24-hour TTL "so the same key always gets the same answer and a retry does not end up accepted at different odds". Deposits: the same provider ID with another amount is not credited and raises an alert; chargebacks are compensating entries. Results: the same version with different content raises an alert instead of being silently discarded. Double payment: besides `settle#bet#version`, the bet moves from `open` to `settled` in the same transaction, a double defense. "Seven days in Kinesis is enough to recover a fallen consumer; the long term lives in S3 via Firehose. We don't pay for a year." Ordering uses `user_seq`, not the timestamp.
+- **Amended by D-06:** the `open` to `settled` transition is replaced by a version guard on the bet (`effective_version`), so a correction can re-settle it.
 - **Weakest point:** consumers must handle duplicates and reorder by `user_seq`; public event schemas depend on a translator that must be kept in sync with the table design.
 - **What an interviewer may ask:** What happens if the client retries with a different stake? What if the translator is down for 3 days? How does a consumer detect a gap? Why not an explicit outbox table?
 
@@ -81,6 +82,18 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 - **Weakest point:** the 15 ms per transaction is an assumption until the load test (P-07); completeness depends on the stream's health (`IteratorAge`).
 - **What an interviewer may ask:** What happens if the process dies halfway? What if a goal and a resolution coincide? How do you know no bet was left open? Why not Step Functions? What if Kinesis lags 10 minutes?
 
+### D-06: Corrections and re-settlement
+
+- **Scope:** re-settling a bet already settled (P-12), negative balances, out-of-order results. Business rules stay as questions for Draftea (A-02).
+- **Key change raised by the AI:** the `open` to `settled` guard from D-03 and D-05 cannot express a second settlement. The guard becomes the result version: each bet stores `effective_version`, and a version is applied only if it is higher than the one in effect.
+- **Options (6.1 re-settlement, P-12):** (A) reversal plus new settlement in one transaction, 4 items, about 8 write units; (B) one adjustment entry for the difference, harder to audit and error-prone across void, win and loss; (C) reopen the bet and rerun D-05, two steps with a crash window that leaves an open bet with money moved.
+- **Options (6.2 negative balance):** (A) negative `available` as debt; only the clawback path skips the balance condition, and existing conditions block spending; (B) cap the clawback and the house absorbs the rest, which decides for the business and invites quick withdrawals; (C) separate `user:receivable` account, cleaner but every credit path must pay down debt first.
+- **Options (6.3 out of order):** (A) highest provider version per market wins, conditional write on the result item; (B) provider timestamp, fragile; (C) arrival order, wrong by definition. Rejected: checking the market version inside every settlement transaction (hot item at about 8k/s).
+- **AI recommendation:** A (about 75%), A (about 60%, real doubt with C), A (about 75%).
+- **Decision (Nicolás):** A, A, A, with three adjustments: re-settle only the bets whose outcome changed; correction events for downstream are new events and old events are never edited; align ADR-003 and ADR-005 with the version guard.
+- **Weakest point:** depends on the provider sending a version per result (A-02); a negative balance may have UX or regulatory implications we do not know.
+- **What an interviewer may ask:** A correction arrives after the winner withdrew: what happens? v3 arrives before v2? What do notifications and bonuses receive? Why not net the difference? Who absorbs the loss?
+
 ---
 
 ## Pending by section
@@ -100,10 +113,12 @@ Items deliberately deferred to the section where they belong.
 | P-09 | GSI lag at market suspension: a bet accepted just before suspension must not be left unsettled (eventually consistent market GSI) | D-05 (resolved: stream safety net plus 0-open-bets check) | D-02 |
 | P-10 | Transport to consumers (Kinesis fan-out vs EventBridge vs SNS/SQS), public event catalog and schema versioning | data-and-events.md | D-03 |
 | P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md | D-03 |
-| P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-06 | D-03 |
+| P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-06 (resolved: the guard becomes the result version, `effective_version` on the bet) | D-03 |
 | P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md | D-03 |
 | P-14 | Whether placements rejected for stale odds or suspended markets count against the 99.95% placement availability SLO | operations.md | D-04 |
 | P-15 | Alarms for settlement: market not at 0 open bets 5 minutes after the result, settlement DLQ depth, Kinesis `IteratorAge` | operations.md | D-05 |
+| P-16 | GSI must include settled bets so corrections can find them; event schemas for `market.result_corrected`, `bet.settlement_corrected`, `balance.went_negative` | data-and-events.md | D-06 |
+| P-17 | Alarms for corrections: re-settlement not finished, negative balances count and amount | operations.md | D-06 |
 
 ---
 
@@ -111,13 +126,13 @@ Items deliberately deferred to the section where they belong.
 
 | ID | Conflict | Quotes | Status |
 |----|----------|--------|--------|
-| C-01 | Fast settlement vs result corrections | "95% of a market's bets within 60 seconds of the result" vs "the provider occasionally corrects a result it already sent" and "Money is never lost, created, or paid twice" | Open (resolved by D-06, A-02) |
+| C-01 | Fast settlement vs result corrections | "95% of a market's bets within 60 seconds of the result" vs "the provider occasionally corrects a result it already sent" and "Money is never lost, created, or paid twice" | Resolved by D-06 (version guard, reversal plus new settlement); business rules in A-02 |
 | C-02 | Fresh odds vs placement latency and availability | "An external odds service is the source of truth for prices, and prices change many times per second" vs "p99 under 400 ms" and "99.95%" | Open (resolved by D-04) |
 | C-03 | Immutable records vs corrections | "Records are immutable" means corrections must be compensating entries, never updates | Open (shapes D-01) |
 | C-04 | Goal burst and settlement hit the same wallets at the same time | "12,000 per second for about 60 seconds" after a goal; a goal also resolves live markets; see N-01 | Resolved by D-05 (rate cap, pre-warming, minimal brake) |
 | C-05 | Constant balance reads vs consistency and cost | "roughly 20 for every bet placed": 80k reads/s sustained, 240k reads/s in a burst | Open |
 | C-06 | Availability target vs team size and cost | "99.95%" (about 21.6 min/month) vs "6 backend engineers build and run this" and "Infrastructure cost matters"; "during live events" is not defined | Open |
-| C-07 | Withdrawals vs corrections | Withdrawing freshly settled winnings makes C-01 worse | Open (resolved by D-05, A-05) |
+| C-07 | Withdrawals vs corrections | Withdrawing freshly settled winnings makes C-01 worse | Resolved by D-06 (negative balance as debt); business rules in A-02, A-05 |
 
 ---
 
@@ -128,7 +143,7 @@ Ordered by impact on the design. Each assumption is **Proposed** until Nicolás 
 | ID | Gap | Proposed assumption | What we would have asked | Status |
 |----|-----|---------------------|--------------------------|--------|
 | A-01 | Bet types | Single bets only; parlays out of scope, but the bet model must not block them (a bet references a list of selections) | Do you offer parlays/accumulators today or soon? | Proposed |
-| A-02 | Correction policy | Corrections can arrive at any time; we re-settle with compensating ledger entries; a user balance may go negative after a clawback and is recovered from future credits | Is there a maximum correction window? May we claw back paid winnings? Is a negative balance allowed? Does the provider send a version or sequence number per result? | Proposed |
+| A-02 | Correction policy | Corrections can arrive at any time; we re-settle with compensating ledger entries; a user balance may go negative after a clawback and is recovered from future credits | Is there a maximum correction window? May we claw back paid winnings? Is a negative balance allowed? Does the provider send a version or sequence number per result? If a debt is not recovered, who absorbs the loss and after how long is it written off? Can a pending withdrawal be cancelled to cover a correction? | Proposed |
 | A-03 | Odds acceptance | Reject when the price moved against the user beyond the quoted price; accept when equal or better. The odds service pushes prices (stream) | What is the business rule when odds move between quote and acceptance? Is there a tolerance? Is the odds service push or request/response, and what is its SLA? | Proposed |
 | A-04 | Balance composition | One real-money balance per user, single currency per user; bonus funds out of scope but the ledger supports more account types | Is bonus money separate from real money, and in what order is it consumed? Can a user hold more than one currency? | Proposed |
 | A-05 | Withdrawal flow | Withdrawal reserves funds immediately (pending), then completes or is released on provider callback | What are the withdrawal states? Do we get failure callbacks? Can winnings be withdrawn right after settlement? | Proposed |
