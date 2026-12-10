@@ -4,7 +4,7 @@ Complete, unedited exports of every AI conversation used.
 
 ## What is here
 
-The AI-assisted work for this challenge happened in conversation with the AI. The full transcript is submitted as it was, without editing, and it includes the dead ends: rejected options, corrections of the AI's mistakes, and decisions that changed later. It is the evidence behind [`../decision-log.md`](../decision-log.md) and [`../notes.md`](../notes.md). By agreement from the start, no personal or employer data was shared in it.
+The AI-assisted work for this challenge happened in conversation with the AI. The full transcript is submitted as it was, without editing, and it includes the dead ends: rejected options, corrections of the AI's mistakes, and decisions that changed later. It is the evidence behind [`../decision-log.md`](../decision-log.md) and [`../notes.md`](../notes.md). Any personal context unrelated to the challenge is removed at export, and each cut is marked `[redacted: personal context]`.
 
 ## Where it goes
 

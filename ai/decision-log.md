@@ -131,11 +131,10 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
   - A per-user item would add a write to every transaction to protect a case that does not exist.
 - **Weakest point:** a future currency-conversion transaction would touch two balances with two sequences, and this guarantee would need revisiting.
 
-### U-3: Where a replay is detected (decided during the Go slice)
+### U-3: Where a replay is detected (adjustment by Nicolás, 2026-12-10)
 
 - **Problem:** the optimistic loop (U-1) reads the balance before writing. A retry of a bet that already spent the funds would read "insufficient funds" and return the wrong answer instead of the original bet.
-- **Options:** (A) look up the idempotency item `tx#place#<user>#<key>` only on the rejection path, plus the per-item cancellation reasons after a failed write, with no generic re-read; (B) after every cancellation, re-read the balance and the ledger item and classify, which adds reads on every conflict; (C) look up the idempotency item before every write, about one more read on every placement (about 12k read units/s at the burst). AI recommendation: A.
-- **Decision (Nicolás, 2026-12-10):** A. Recorded in ADR-003 and in task 01 (flow step 3).
+- **Adjustment (Nicolás):** the idempotency item `tx#place#<user>#<key>` is looked up only on the rejection path (odds, funds, currency), and after a failed write the per-item cancellation reasons say whether the ledger item failed its `attribute_not_exists`, which means the key is already committed. There is no generic re-read after a cancellation. Recorded in ADR-003 and in task 01 (flow step 3).
 - **Why (3 lines):**
   - A committed key can only matter when the new attempt is rejected or its write fails the ledger condition.
   - The success path pays nothing extra.
