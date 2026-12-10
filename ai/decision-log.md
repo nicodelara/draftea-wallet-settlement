@@ -43,7 +43,7 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 - **AI recommendation:** first A at "60%", which was a subjective judgment, not a calibrated number. Revised to B at about 65% once the benchmark was ruled out, because PostgreSQL's main risk (single-writer capacity) would stay unverified in the submission.
 - **Decision (Nicolás):** B, DynamoDB.
 - **Rationale (Nicolás's words, translated):** "Operations weigh more for 6 people, and exporting to S3/Athena for audit is a known pattern." Balance item holds `available` and `pending` together; the market key in the GSI is sharded for settlement; the outbox goes to D-03. Matches have known kick-off times, so the burst is predictable and capacity can be pre-warmed before big matches.
-- **Weakest point:** cost grows linearly with volume, and per-market settlement depends on a sharded, eventually consistent GSI. Pre-warming does not cover unscheduled spikes.
+- **Weakest point:** cost grows linearly with volume, and per-market settlement depends on a sharded, eventually consistent GSI. Pre-warmed DynamoDB capacity is a permanent floor, so it also covers unscheduled spikes up to that floor; Fargate pre-scaling covers only scheduled matches (corrected in operations).
 - **What an interviewer may ask:** What happens to the second of two concurrent bets? Why not Postgres if the ledger is relational? What happens to the GSI when one market gets 500k bets? How much does it cost at 10x?
 
 ### D-03: Idempotency and outbox
@@ -103,6 +103,15 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 - **Correction raised by the AI:** ADR-001, ADR-002 and ADR-005 counted 6 write units per placement and missed the GSI write. Verified in the AWS docs: index writes are charged separately (1 per entry up to 1 KB, 2 if an indexed key changes), and GSI write capacity shortfalls throttle the base table. New figures: placement 7, settlement 7, re-settlement 9, burst about 84k WRU/s, combined worst case about 140k WRU/s. Also verified: stream records of one transaction can arrive separately, so every public event is derived from a single item.
 - **Weakest point:** whether the GSI write inside a transaction is doubled is not stated in the docs (P-18); the intraday house balance is approximate.
 
+### Operations: compute and SLO (P-14)
+
+- **O-1 placement compute, options:** (A) ECS Fargate long-lived services, which keep the odds feed in memory; (B) Lambda, where each environment would need a feed subscription or an external odds cache; (C) EKS, a cluster to operate for 6 engineers. AI recommendation A (about 80%).
+- **O-2 async workers compute, options:** (A) Lambda with SQS and Kinesis event sources, with the rate cap as maximum concurrency x goroutines; (B) Fargate, with idle tasks or a slow scale from zero; (C) mixed, two deployment models in one flow. AI recommendation A (about 65%).
+- **O-3 SLO (P-14), options:** (A) every non-accepted placement counts, which burns budget on every goal; (B) only system failures count, plus stale-odds rejections caused by us; (C) exclude all stale-odds rejections, which hides our own lag. AI recommendation B (about 60%).
+- **Decision (Nicolás):** A, A, B. Adjustment to O-3: provider timestamps are not used, consistent with ADR-006. Our lag is measured with our own clocks, from entry into our ingestion to arrival in the node's cache. Over the threshold, the stale rejection counts against our SLO; otherwise it goes to the provider's market availability SLI.
+- **Verified in the AWS docs:** warm throughput can be raised per table and per GSI, is charged, and cannot be lowered afterwards, so pre-warming is a one-off. The default on-demand quota is 40,000 read and 40,000 write request units per table, adjustable, which must be raised above about 140k writes and about 120k reads.
+- **Weakest point:** Lambda's scale-up speed on SQS is not verified; cost depends on a volume we do not know (A-10).
+
 ---
 
 ## Pending by section
@@ -111,24 +120,24 @@ Items deliberately deferred to the section where they belong.
 
 | ID | Item | Goes to | Origin |
 |----|------|---------|--------|
-| P-01 | Odds representation in Go (decimal library vs scaled `int64`) | D-04 | D-01 |
-| P-02 | Ledger retention, hot window and archive (e.g. S3 Object Lock); volume is unknown (A-10) | operations.md | D-01 |
+| P-01 | Odds representation in Go (decimal library vs scaled `int64`) | D-04 (resolved: scaled `int64` x10^4) | D-01 |
+| P-02 | Ledger retention, hot window and archive (e.g. S3 Object Lock); volume is unknown (A-10) | operations.md (resolved: 7 days in Kinesis, S3 Object Lock 5 years, hot window H) | D-01 |
 | P-03 | How and how often the house balance is computed from insert-only postings | data-and-events.md (resolved: daily official via Athena, indicative intraday) | D-01 |
 | P-04 | About 6 row writes per placement, about 72k/s at burst, as an input to the database choice | D-02 (resolved: 3 items, 6 write units per placement) | D-01 |
-| P-05 | Cost formula for DynamoDB vs volume, with the 500 bets/s average marked as an assumption; verify on-demand and provisioned prices | operations.md | D-02 |
-| P-06 | Pre-warming before scheduled big matches (table and GSI); verify the DynamoDB warm throughput feature and on-demand scaling limits in AWS docs | operations.md | D-02 |
-| P-07 | Load test of placement plus settlement at about 20k transactions/s as rollout validation (no benchmark in this submission) | operations.md | D-02 |
-| P-08 | Outbox: DynamoDB Streams vs a separate outbox table | D-03 | D-02 |
+| P-05 | Cost formula for DynamoDB vs volume, with the 500 bets/s average marked as an assumption; verify on-demand and provisioned prices | operations.md (resolved: formula in operations) | D-02 |
+| P-06 | Pre-warming before scheduled big matches (table and GSI); verify the DynamoDB warm throughput feature and on-demand scaling limits in AWS docs | operations.md (resolved: warm throughput is one-off and cannot be lowered; quotas must be raised) | D-02 |
+| P-07 | Load test of placement plus settlement at about 20k transactions/s as rollout validation (no benchmark in this submission) | operations.md (resolved: described as rollout validation) | D-02 |
+| P-08 | Outbox: DynamoDB Streams vs a separate outbox table | D-03 (resolved: Kinesis Data Streams for DynamoDB) | D-02 |
 | P-09 | GSI lag at market suspension: a bet accepted just before suspension must not be left unsettled (eventually consistent market GSI) | D-05 (resolved: stream safety net plus 0-open-bets check) | D-02 |
 | P-10 | Transport to consumers (Kinesis fan-out vs EventBridge vs SNS/SQS), public event catalog and schema versioning | data-and-events.md (resolved: public Kinesis stream, user events by `user_id`, market events by `market_id`) | D-03 |
-| P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md | D-03 |
+| P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md (resolved: formula in operations) | D-03 |
 | P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-06 (resolved: the guard becomes the result version, `effective_version` on the bet) | D-03 |
-| P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md | D-03 |
-| P-14 | Whether placements rejected for stale odds or suspended markets count against the 99.95% placement availability SLO | operations.md | D-04 |
-| P-15 | Alarms for settlement: market not at 0 open bets 5 minutes after the result, settlement DLQ depth, Kinesis `IteratorAge` | operations.md | D-05 |
+| P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md (resolved: alarms table) | D-03 |
+| P-14 | Whether placements rejected for stale odds or suspended markets count against the 99.95% placement availability SLO | operations.md (resolved: only system failures and our own odds lag count) | D-04 |
+| P-15 | Alarms for settlement: market not at 0 open bets 5 minutes after the result, settlement DLQ depth, Kinesis `IteratorAge` | operations.md (resolved: alarms table) | D-05 |
 | P-16 | GSI must include settled bets so corrections can find them; event schemas for `market.result_corrected`, `bet.settlement_corrected`, `balance.went_negative` | data-and-events.md (resolved: one GSI with all bets; event schemas in the catalog) | D-06 |
-| P-17 | Alarms for corrections: re-settlement not finished, negative balances count and amount | operations.md | D-06 |
-| P-18 | Measure with `ReturnConsumedCapacity` whether the GSI write inside a transaction costs 1 or 2 write units; pre-warm GSI write capacity separately | operations.md (load test, P-07) | data-and-events |
+| P-17 | Alarms for corrections: re-settlement not finished, negative balances count and amount | operations.md (resolved: alarms table) | D-06 |
+| P-18 | Measure with `ReturnConsumedCapacity` whether the GSI write inside a transaction costs 1 or 2 write units; pre-warm GSI write capacity separately | operations.md (load test, P-07) (resolved: measured in the load test) | data-and-events |
 
 ---
 

@@ -35,7 +35,7 @@ If two bets race, one transaction succeeds. The other is cancelled with `Transac
 - **Cost grows linearly with volume.** Transactional writes cost 2 write units per item, plus 1 for the market GSI entry: about 7 per placement and about 84k/s at the burst. The GSI write was missing in the first version of this ADR; see `docs/data-and-events.md`.
 - **No strongly consistent per-market query.** Settlement reads open bets through an eventually consistent GSI and must handle that lag.
 - **No ad-hoc SQL on live data.** Audit queries depend on the S3 export pipeline.
-- **Pre-warming does not cover unscheduled spikes.**
+- **Pre-warmed capacity is a permanent floor, and we pay for raising it once.** DynamoDB warm throughput cannot be lowered after it is raised (verified, see operations.md). Unscheduled spikes up to that floor are therefore covered. The per-table quota must also be raised. Fargate pre-scaling still covers only scheduled matches.
 
 ## Why not the others
 
