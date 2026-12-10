@@ -123,7 +123,7 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 ### U-2: Ordering scope of `user_seq` (found by the tests after A-09)
 
 - **Problem:** A-09 put the currency in the balance key, and U-1 keeps `user_seq` on the balance item. So each currency has its own sequence, while ADR-003 and data-and-events promised order "per user". The mismatch showed in `TestSettleBet_CreditsCurrencyStoredOnBet`: the USD sequence advanced while MXN stayed at 1.
-- **Options:** (A) the guarantee is per `(user_id, currency, user_seq)`; `user_id` stays the partition key, so both currencies share a shard; (B) a per-user sequence item, which adds an item and about 1 to 2 write units per transaction for a case that does not exist yet; (C) defer, which goes against "cheap now, expensive later". AI recommendation: A.
+- **Options:** (A) the guarantee is per `(user_id, currency, user_seq)`; `user_id` stays the partition key, so both currencies share a shard; (B) a per-user sequence item, which adds an item and about 1 to 2 write units per transaction for a case that does not exist yet; (C) defer, which goes against "cheap now, expensive later". AI recommendation: A (75%).
 - **Decision (Nicolás, 2026-12-10):** A. Recorded in ADR-003 and data-and-events (ordering row, gap detection, envelope `currency`), and every ledger item carries a `currency` attribute. Test: `TestUserSeq_IndependentPerCurrency`.
 - **Why (3 lines):**
   - Balances in different currencies are independent.
