@@ -14,8 +14,8 @@
 
 | Item | PK | SK | Main attributes | Written by |
 |---|---|---|---|---|
-| Balance (one per user and currency) | `user#<id>` | `balance#<currency>` (today `balance#MXN`) | `available`, `pending_stakes`, `user_seq`, `currency` (equals the key suffix) | Every money movement in that currency, in the same transaction |
-| Ledger transaction | `user#<id>` | `tx#<tx_id>` | `user_seq`, `type`, embedded postings (account, currency, amount in centavos), `created_at`; for a placement, `bet_id` and `request_hash`; for a re-settlement, `supersedes_tx` and the previous outcome and payout | Insert-only, `attribute_not_exists` (ADR-003) |
+| Balance (one per user and currency) | `user#<id>` | `balance#<currency>` (today `balance#MXN`) | `available`, `pending_stakes`, `user_seq` (the counter of this item only), `currency` (equals the key suffix) | Every money movement in that currency, in the same transaction |
+| Ledger transaction | `user#<id>` | `tx#<tx_id>` | `user_seq` (from the balance of its currency), `currency`, `type`, embedded postings (account, currency, amount in centavos), `created_at`; for a placement, `bet_id` and `request_hash`; for a re-settlement, `supersedes_tx` and the previous outcome and payout | Insert-only, `attribute_not_exists` (ADR-003) |
 | Bet | `bet#<id>` | `bet` | `user_id`, `market_id`, `gsi_pk`, selection, `currency`, stake, accepted odds and version, `status`, `outcome`, `payout`, `effective_version` | Placement, settlement, re-settlement |
 | Market result | `market#<id>` | `result#<version>` | Outcome per selection, received payload hash | Insert-only per version (ADR-003) |
 | Market state | `market#<id>` | `state` | `result_version` (highest seen), `status` (`open`, `suspended`, `resolved`, `settled`) | Conditional `result_version < :v` (ADR-006) |
@@ -78,13 +78,13 @@ A translator reads the CDC stream and publishes versioned public events to the `
 | Guarantee | User events | Market events |
 |---|---|---|
 | Partition key | `user_id` | `market_id` |
-| Order | Per user, by `user_seq` | Per market, by `result_version` |
+| Order | Per user and currency, by `user_seq` (U-2) | Per market, by `result_version` |
 | Delivery | At least once | At least once |
 | Dedupe | `event_id` (the ledger transaction ID) | `event_id` (`result#<market>#<version>`) |
-| Gap detection | A missing `user_seq` means wait, or ask for a replay | A missing version is normal: the provider may skip versions |
+| Gap detection | A missing `user_seq` within a (user, currency) means wait, or ask for a replay | A missing version is normal: the provider may skip versions |
 | Retention | 7 days in Kinesis, 5 years in S3 for replay | Same |
 
-There is no global order, and no order between partitions. A consumer can see `bet.settled` before `market.result_received` for the same market and must not depend on that order.
+There is no global order, no order between partitions, and no order between a user's currencies: each currency has its own `user_seq` (U-2), and both currencies share the user's partition only for locality. A consumer must key on `(user_id, currency)` before it orders or detects gaps. A consumer can see `bet.settled` before `market.result_received` for the same market and must not depend on that order.
 
 ### Catalog
 
@@ -113,6 +113,7 @@ Placement rejections are not published. They are idempotency records, not money 
   "event_type": "bet.settled",
   "schema_version": "1.2",
   "partition": "user#u_42",
+  "currency": "MXN",
   "seq": 1187,
   "occurred_at": "2026-12-10T03:00:00Z",
   "payload": { "...": "..." }

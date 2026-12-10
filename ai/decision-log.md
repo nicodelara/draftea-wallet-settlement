@@ -55,7 +55,7 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 - **Decision (Nicolás):** idempotency A, outbox A over Kinesis Data Streams for DynamoDB, 7-day retention.
 - **Rationale (Nicolás's words, translated):** Key mandatory with a request hash, and the same key with another payload returns an error. Rejections are stored with a 24-hour TTL "so the same key always gets the same answer and a retry does not end up accepted at different odds". Deposits: the same provider ID with another amount is not credited and raises an alert; chargebacks are compensating entries. Results: the same version with different content raises an alert instead of being silently discarded. Double payment: besides `settle#bet#version`, the bet moves from `open` to `settled` in the same transaction, a double defense. "Seven days in Kinesis is enough to recover a fallen consumer; the long term lives in S3 via Firehose. We don't pay for a year." Ordering uses `user_seq`, not the timestamp.
 - **Amended by D-06:** the `open` to `settled` transition is replaced by a version guard on the bet (`effective_version`), so a correction can re-settle it.
-- **Weakest point:** consumers must handle duplicates and reorder by `user_seq`; public event schemas depend on a translator that must be kept in sync with the table design.
+- **Weakest point:** consumers must handle duplicates and reorder by `user_seq` (per user and currency, U-2); public event schemas depend on a translator that must be kept in sync with the table design.
 - **What an interviewer may ask:** What happens if the client retries with a different stake? What if the translator is down for 3 days? How does a consumer detect a gap? Why not an explicit outbox table?
 
 ### D-04: Odds policy
@@ -120,6 +120,28 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 - **Decision (Nicolás, 2026-12-10):** A, with two adjustments. (1) The read picks the error: placement returns `currency_mismatch` or `insufficient_funds` from it before writing; the condition still protects correctness, and if it fails anyway the loop re-reads. (2) Settlement serializes bets of the same user within a batch, to avoid self-inflicted conflicts; cross-batch conflicts are handled by the retry loop. Recorded in ADR-003 and ADR-005.
 - **Weakest point:** one more strong read per write (about 12k read units/s at the burst) and its latency inside p99; retries under same-user concurrency.
 
+### U-2: Ordering scope of `user_seq` (found by the tests after A-09)
+
+- **Problem:** A-09 put the currency in the balance key, and U-1 keeps `user_seq` on the balance item. So each currency has its own sequence, while ADR-003 and data-and-events promised order "per user". The mismatch showed in `TestSettleBet_CreditsCurrencyStoredOnBet`: the USD sequence advanced while MXN stayed at 1.
+- **Options:** (A) the guarantee is per `(user_id, currency, user_seq)`; `user_id` stays the partition key, so both currencies share a shard; (B) a per-user sequence item, which adds an item and about 1 to 2 write units per transaction for a case that does not exist yet; (C) defer, which goes against "cheap now, expensive later". AI recommendation: A.
+- **Decision (Nicolás, 2026-12-10):** A. Recorded in ADR-003 and data-and-events (ordering row, gap detection, envelope `currency`), and every ledger item carries a `currency` attribute. Test: `TestUserSeq_IndependentPerCurrency`.
+- **Why (3 lines):**
+  - Balances in different currencies are independent.
+  - No atomic transaction crosses two currencies, so one sequence per balance is enough for gap detection.
+  - A per-user item would add a write to every transaction to protect a case that does not exist.
+- **Weakest point:** a future currency-conversion transaction would touch two balances with two sequences, and this guarantee would need revisiting.
+
+### U-3: Where a replay is detected (decided during the Go slice)
+
+- **Problem:** the optimistic loop (U-1) reads the balance before writing. A retry of a bet that already spent the funds would read "insufficient funds" and return the wrong answer instead of the original bet.
+- **Options:** (A) look up the idempotency item `tx#place#<user>#<key>` only on the rejection path, plus the per-item cancellation reasons after a failed write, with no generic re-read; (B) after every cancellation, re-read the balance and the ledger item and classify, which adds reads on every conflict; (C) look up the idempotency item before every write, about one more read on every placement (about 12k read units/s at the burst). AI recommendation: A.
+- **Decision (Nicolás, 2026-12-10):** A. Recorded in ADR-003 and in task 01 (flow step 3).
+- **Why (3 lines):**
+  - A committed key can only matter when the new attempt is rejected or its write fails the ledger condition.
+  - The success path pays nothing extra.
+  - The condition on the ledger item still guarantees one write per key; the lookup only chooses the answer.
+- **Weakest point:** it relies on per-item cancellation reasons, which DynamoDB Local returns (verified there, to verify on the service), and the extra read happens exactly on the rejection path, which is frequent during a goal.
+
 ---
 
 ## Pending by section
@@ -179,7 +201,7 @@ Ordered by impact on the design. Each assumption is **Proposed** until Nicolás 
 | A-08 | Displayed balance freshness | Displayed balance may lag by up to about 1 second; the balance used at placement is always strongly consistent | Is a slightly stale displayed balance acceptable? How stale? | Proposed |
 | A-09 | Regulation and second currency | Regulatory reporting is consumed asynchronously from our events; the second country may require its own data residency, so currency is stored on every posting and balance item (ADR-001) and is part of the balance key (`balance#<currency>`, decided 2026-12-10); a second currency is a new item, not a migration | What does the regulator need and how fast? Does the second currency mean a new country with data residency rules? | Proposed |
 | A-10 | Traffic shape | Daily volume unknown; we size for peak and burst figures; several popular markets can resolve at the same time at full time | What is daily volume? How many popular markets resolve at once? How is 99.95% measured? | Proposed |
-| A-11 | Consumer guarantees | Consumers need per-user and per-market ordering, not global ordering, and want replay of recent history | Does any consumer need global order? How far back do they need to replay? | Proposed |
+| A-11 | Consumer guarantees | Consumers need per-(user, currency) and per-market ordering, not global ordering, and want replay of recent history | Does any consumer need global order? How far back do they need to replay? | Proposed |
 | A-13 | Payout rounding | Payouts (stake x odds) are rounded down to the minor unit (centavo) | What is the rounding rule for payouts, and who keeps the remainder? | Proposed |
 | A-14 | Ledger retention layout | 5-year retention is met with a hot ledger plus an immutable archive; sizing deferred to operations (P-02) | What daily volume should we plan for? Which archive formats does the regulator accept? | Proposed |
 | A-15 | Predictable bursts | High-traffic matches are scheduled and known in advance, so capacity can be pre-warmed; DynamoDB warm throughput is a permanent floor, so unscheduled spikes up to it are covered; Fargate pre-scaling covers only scheduled matches (corrected in operations) | Do you have a calendar of high-traffic events? How often do unscheduled spikes happen? | Proposed |

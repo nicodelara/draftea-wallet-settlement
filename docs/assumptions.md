@@ -15,7 +15,7 @@ These are assumptions we made where the brief is silent; each lists what we woul
 | A-08 | Displayed balance may lag about 1 s; balance at placement is strongly consistent | data-and-events.md | Stale displayed balance acceptable? How stale? |
 | A-09 | Regulatory reporting consumes our events asynchronously; currency is in the balance key (`balance#<currency>`, decided 2026-12-10), so a second currency is a new item, not a migration; placement and settlement reject a currency mismatch | ADR-001, ADR-002, data-and-events.md | What does the regulator need, how fast? Second currency = new country with data residency? |
 | A-10 | Daily volume unknown; size for peak and burst; several popular markets may resolve together | operations.md | Daily volume? Popular markets resolving at once? How is 99.95% measured? |
-| A-11 | Consumers need per-user and per-market order, not global; replay of recent history | data-and-events.md | Global order needed? How far back to replay? |
+| A-11 | Consumers need per-(user, currency) and per-market order, not global; replay of recent history | data-and-events.md | Global order needed? How far back to replay? |
 | A-12 | Bets per user per market unknown; same-user credits in one market can be coalesced | decision log (N-01) | Typical bets per user per market? |
 | A-13 | Payouts rounded down to the centavo | ADR-001, ADR-004 | Rounding rule, and who keeps the remainder? |
 | A-14 | 5-year retention via hot ledger plus immutable archive | operations.md | Daily volume to plan for? Accepted archive formats? |
