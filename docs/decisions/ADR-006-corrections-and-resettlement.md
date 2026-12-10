@@ -20,8 +20,9 @@ The results provider delivers at least once, can deliver out of order, and occas
 
 Each bet stores `effective_version`, the result version whose postings are currently in effect. It is absent while the bet is open.
 
-- **First settlement** of version `v`: condition `attribute_not_exists(effective_version) OR effective_version < :v`, then set status `settled` and `effective_version = v`.
+- **First settlement** of version `v`: condition `attribute_not_exists(effective_version)`, then set status `settled` and `effective_version = v`. It must not accept a bet already settled at a lower version: that would add new postings without reversing the old ones and pay twice.
 - **Re-settlement** from `p` to `v`: condition `effective_version = :p AND :p < :v`.
+- If either condition fails, the worker re-reads the bet. If `effective_version` is already `>= v`, it does nothing. If it is lower, it takes the re-settlement path. Example: a late worker of `v1` settles a bet that the `v2` coordinator had seen as open, so the `v2` worker's first settlement fails and it re-settles from `v1` to `v2` instead.
 - Together with the insert-only ledger IDs (ADR-003), a version is applied to a bet at most once and an older version can never overwrite a newer one.
 
 ### Re-settlement: reversal plus new settlement, only for bets whose outcome changed
