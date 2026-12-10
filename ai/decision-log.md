@@ -21,9 +21,10 @@ Entry template (decisions): Question · Options and implications · AI recommend
 | D-02 | How are stake debit and bet creation made atomic under concurrency, and in which database? | **Decided**: DynamoDB, one `TransactWriteItems` with a condition on the balance item ([ADR-002](../docs/decisions/ADR-002-dynamodb-atomic-placement.md)) | D-01 |
 | D-03 | Idempotency model and outbox | **Decided**: deterministic ledger transaction IDs as the guard; Kinesis Data Streams for DynamoDB as the outbox ([ADR-003](../docs/decisions/ADR-003-idempotency-and-outbox.md)) | D-01, D-02 |
 | D-04 | Odds acceptance policy | **Decided**: accept equal or better odds, fail closed on stale odds, odds as scaled `int64` ([ADR-004](../docs/decisions/ADR-004-odds-policy.md)) | A-03 |
-| D-05 | Settlement and corrections: fan-out, checkpointing, result versioning, re-settlement via compensating entries, negative balance policy | Open | D-01, D-03, A-02 |
+| D-05 | Normal settlement: fan-out of up to 500k bets without hurting the placement burst, and bets in flight at suspension (P-09) | **Decided**: coordinator + SQS workers, fixed rate cap plus a minimal brake, stream safety net; market `settled` only at 0 open bets ([ADR-005](../docs/decisions/ADR-005-settlement-fan-out.md)) | D-01, D-02, D-03 |
+| D-06 | Corrections and re-settlement (compensating entries), negative balance policy, out-of-order results (P-12) | Open | D-03, D-05, A-02 |
 
-Next after D-01..D-05: events and outbox guarantees, database choice (derived from D-01 and D-02).
+D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corrections are not mixed: D-05 covers normal settlement, D-06 covers corrections, negative balances and out-of-order results.
 
 ### D-01: Source of truth for money
 
@@ -67,6 +68,19 @@ Next after D-01..D-05: events and outbox guarantees, database choice (derived fr
 - **Weakest point:** stale-odds rejections may or may not count against 99.95% (P-14); fractional odds are rounded at ingestion.
 - **What an interviewer may ask:** What stops past-posting after a goal? What if the feed lags only for some markets? Why not a bet delay like other operators? Why integers and not a decimal type?
 
+### D-05: Normal settlement
+
+- **Scope:** normal settlement only. Corrections, negative balances and out-of-order results moved to D-06.
+- **Numbers:** 95% of 500k bets in 60 s is about 7.9k settlements/s (N-01). Each one costs about 6 write units, so about 47k WRU/s, plus 72k WRU/s if a goal burst overlaps (about 120k WRU/s).
+- **Options (5.1 fan-out and crash recovery):** (A) one sequential worker: 83 to 166 minutes at 10 to 20 ms per transaction; (B) a coordinator reads the GSI shards and enqueues batches of about 100 bets to SQS for a worker pool. The bet state and `settle#<bet>#<version>` are the checkpoint, so redelivery and a coordinator restart are harmless; (C) Step Functions Distributed Map: managed retries and visibility, but another service and a per-transition cost, with no new correctness.
+- **Options (5.2 coexisting with the burst):** (A) fixed rate cap of about 8k/s and capacity pre-warmed for the sum; (B) adaptive brake giving placement priority; (C) separate table or region, which does not help because the balance item is shared.
+- **Options (5.3 bets in flight at suspension, P-09):** (A) grace period before reading the GSI, with no AWS bound on GSI lag; (B) per-shard counters in the placement transaction, +33% write units on placement; (C) a stream consumer settles any bet on an already resolved market, plus a second GSI pass at 5 minutes.
+- **AI recommendation:** B (about 70%), A plus a minimal brake (about 65%), C (about 70%).
+- **Decision (Nicolás):** B, A plus a minimal brake, C. Added by Nicolás: the market becomes `settled` only when 0 open bets remain, and an alarm fires if that has not happened 5 minutes after the result.
+- **Deviation recorded (5.2):** we rejected the adaptive brake. The 60-second target for 95% leaves almost no room to slow down, and a feedback loop that can oscillate is hard to operate for 6 engineers. The minimal brake halves settlement only after 95% is settled and only if placement is being throttled.
+- **Weakest point:** the 15 ms per transaction is an assumption until the load test (P-07); completeness depends on the stream's health (`IteratorAge`).
+- **What an interviewer may ask:** What happens if the process dies halfway? What if a goal and a resolution coincide? How do you know no bet was left open? Why not Step Functions? What if Kinesis lags 10 minutes?
+
 ---
 
 ## Pending by section
@@ -83,12 +97,13 @@ Items deliberately deferred to the section where they belong.
 | P-06 | Pre-warming before scheduled big matches (table and GSI); verify the DynamoDB warm throughput feature and on-demand scaling limits in AWS docs | operations.md | D-02 |
 | P-07 | Load test of placement plus settlement at about 20k transactions/s as rollout validation (no benchmark in this submission) | operations.md | D-02 |
 | P-08 | Outbox: DynamoDB Streams vs a separate outbox table | D-03 | D-02 |
-| P-09 | GSI lag at market suspension: a bet accepted just before suspension must not be left unsettled (eventually consistent market GSI) | D-05 | D-02 |
+| P-09 | GSI lag at market suspension: a bet accepted just before suspension must not be left unsettled (eventually consistent market GSI) | D-05 (resolved: stream safety net plus 0-open-bets check) | D-02 |
 | P-10 | Transport to consumers (Kinesis fan-out vs EventBridge vs SNS/SQS), public event catalog and schema versioning | data-and-events.md | D-03 |
 | P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md | D-03 |
-| P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-05 | D-03 |
+| P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-06 | D-03 |
 | P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md | D-03 |
 | P-14 | Whether placements rejected for stale odds or suspended markets count against the 99.95% placement availability SLO | operations.md | D-04 |
+| P-15 | Alarms for settlement: market not at 0 open bets 5 minutes after the result, settlement DLQ depth, Kinesis `IteratorAge` | operations.md | D-05 |
 
 ---
 
@@ -96,10 +111,10 @@ Items deliberately deferred to the section where they belong.
 
 | ID | Conflict | Quotes | Status |
 |----|----------|--------|--------|
-| C-01 | Fast settlement vs result corrections | "95% of a market's bets within 60 seconds of the result" vs "the provider occasionally corrects a result it already sent" and "Money is never lost, created, or paid twice" | Open (resolved by D-05, A-02) |
+| C-01 | Fast settlement vs result corrections | "95% of a market's bets within 60 seconds of the result" vs "the provider occasionally corrects a result it already sent" and "Money is never lost, created, or paid twice" | Open (resolved by D-06, A-02) |
 | C-02 | Fresh odds vs placement latency and availability | "An external odds service is the source of truth for prices, and prices change many times per second" vs "p99 under 400 ms" and "99.95%" | Open (resolved by D-04) |
 | C-03 | Immutable records vs corrections | "Records are immutable" means corrections must be compensating entries, never updates | Open (shapes D-01) |
-| C-04 | Goal burst and settlement hit the same wallets at the same time | "12,000 per second for about 60 seconds" after a goal; a goal also resolves live markets; see N-01 | Open |
+| C-04 | Goal burst and settlement hit the same wallets at the same time | "12,000 per second for about 60 seconds" after a goal; a goal also resolves live markets; see N-01 | Resolved by D-05 (rate cap, pre-warming, minimal brake) |
 | C-05 | Constant balance reads vs consistency and cost | "roughly 20 for every bet placed": 80k reads/s sustained, 240k reads/s in a burst | Open |
 | C-06 | Availability target vs team size and cost | "99.95%" (about 21.6 min/month) vs "6 backend engineers build and run this" and "Infrastructure cost matters"; "during live events" is not defined | Open |
 | C-07 | Withdrawals vs corrections | Withdrawing freshly settled winnings makes C-01 worse | Open (resolved by D-05, A-05) |
