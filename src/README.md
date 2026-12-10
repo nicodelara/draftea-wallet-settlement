@@ -37,7 +37,7 @@ Integration tests have the `integration` build tag and call `t.Skip` when `DYNAM
 
 - every ledger transaction, and the whole ledger, sums to zero per currency;
 - each balance equals its postings, and `pending_stakes` is never negative;
-- `user_seq` is gapless and unique per balance transaction;
+- `user_seq` is gapless and unique per balance transaction, per currency (U-2: the ordering guarantee is per user, currency and `user_seq`);
 - each bet has exactly one settlement in effect.
 
 ## Tests and acceptance criteria
@@ -63,6 +63,7 @@ Integration tests have the `integration` build tag and call `t.Skip` when `DYNAM
 | S-10 | `TestSettleBet_CreditsCurrencyStoredOnBet`, `TestSettleBet_MissingAccountWritesNothing` | integration |
 | S-11 | `TestSettleBet_CreditOverflowIsError` | integration |
 | S-12 | `TestSettleBatch_SameUserSerialNoSelfConflict` | integration |
+| S-13 | `TestUserSeq_IndependentPerCurrency` (MXN and USD of one user, concurrent placements and settlements; each sequence exactly 1..n, independent lengths) | integration |
 | extra | `TestCheckZeroSum`, `TestAddCentsOverflow`, `TestMakePlan` | unit |
 
 ## Do the tests catch bugs?
@@ -71,7 +72,8 @@ Each condition was broken on purpose (the code was then restored), and these tes
 
 - **First-settlement guard reduced to `attribute_exists(PK)`**, which behaves like the old status-only guard: S-1, S-3, S-4 and S-5 failed, and the invariant check reported "settle v1 is in effect next to v3 (paid twice)".
 - **Both the `user_seq` and the `available >= stake` conditions neutralised, read check kept:** P-1 failed, and the watcher saw `available` reach -2,500.
-- **Only the `user_seq` condition neutralised:** `available` stayed correct, because the funds condition still protects it, but P-1, P-2 and S-5 failed: ten placements shared `user_seq` 2, and settlements shared values too.
+- **Only the `user_seq` condition neutralised:** `available` stayed correct, because the funds condition still protects it, but P-1, P-2 and S-5 failed: ten placements shared `user_seq` 2, and settlements shared values too. `TestUserSeq_IndependentPerCurrency` also failed (MXN values were not exactly 1..25).
+- **Ledger item `currency` attribute hard-coded to MXN:** `TestUserSeq_IndependentPerCurrency` and the invariant check failed on the USD items.
 
 ## What these tests prove and what they do not
 

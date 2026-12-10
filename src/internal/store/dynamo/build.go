@@ -51,6 +51,8 @@ func (st *Store) balanceUpdate(c balanceChange) types.TransactWriteItem {
 func (st *Store) ledgerPut(userID, txID, typ string, seq int64, ps []ledger.Posting, extra map[string]types.AttributeValue) types.TransactWriteItem {
 	it := map[string]types.AttributeValue{
 		"PK": s(userPK(userID)), "SK": s(txSK(txID)), "tx_id": s(txID), "type": s(typ),
+		// One currency per ledger item, so the translator can key on (user, currency, user_seq) (U-2).
+		"currency": s(string(ps[0].Currency)),
 		"user_seq": n(seq), "postings": encodePostings(ps), "created_at": s(time.Now().UTC().Format(time.RFC3339Nano)),
 	}
 	for k, v := range extra {

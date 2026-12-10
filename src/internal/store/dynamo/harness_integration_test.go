@@ -219,6 +219,11 @@ func (e *env) checkInvariants(t *testing.T) {
 			continue
 		}
 		k := acct{user, ps[0].Currency}
+		for _, p := range ps {
+			if p.Currency != ledger.Currency(str(it, "currency")) {
+				t.Errorf("tx %s: posting currency %s differs from the item's currency %q", str(it, "SK"), p.Currency, str(it, "currency"))
+			}
+		}
 		if seqs[k] == nil {
 			seqs[k] = map[int64][]string{}
 		}
