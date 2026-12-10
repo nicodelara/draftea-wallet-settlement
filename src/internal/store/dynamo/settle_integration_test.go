@@ -38,7 +38,7 @@ func payoutPostings(t *testing.T, e *env, user string) int {
 	return n
 }
 
-// S-1
+// ST-1
 func TestSettleBet_FirstSettlementPaysOnce(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -73,7 +73,7 @@ func TestSettleBet_FirstSettlementPaysOnce(t *testing.T) {
 	}
 }
 
-// S-2
+// ST-2
 func TestSettleBet_LostAndVoidPostings(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -94,7 +94,7 @@ func TestSettleBet_LostAndVoidPostings(t *testing.T) {
 	}
 }
 
-// S-3: regression for the double payment found in design review. With a status-only
+// ST-3: regression for the double payment found in design review. With a status-only
 // guard, v1 would add a second payout here.
 func TestSettleBet_VersionRace_OlderWorkerLosesAfterNewerSettled(t *testing.T) {
 	e := newEnv(t)
@@ -124,7 +124,7 @@ func TestSettleBet_VersionRace_OlderWorkerLosesAfterNewerSettled(t *testing.T) {
 	}
 }
 
-// S-4: mirror of S-3.
+// ST-4: mirror of ST-3.
 func TestSettleBet_VersionRace_NewerWorkerResettlesAfterOlderCommitted(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -148,7 +148,7 @@ func TestSettleBet_VersionRace_NewerWorkerResettlesAfterOlderCommitted(t *testin
 	}
 }
 
-// S-5
+// ST-5
 func TestSettleBet_StressMixedVersions(t *testing.T) {
 	e := newEnv(t)
 	outcomes := map[int64]settlement.Outcome{1: settlement.Lost, 2: settlement.Void, 3: settlement.Won}
@@ -208,7 +208,7 @@ func TestSettleBet_StressMixedVersions(t *testing.T) {
 	}
 }
 
-// S-6
+// ST-6
 func TestResettle_UnchangedOutcomeWritesNothing(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -223,7 +223,7 @@ func TestResettle_UnchangedOutcomeWritesNothing(t *testing.T) {
 	}
 }
 
-// S-7
+// ST-7
 func TestResettle_ReversalAndNewSettlementAtomic(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -257,7 +257,7 @@ func TestResettle_ReversalAndNewSettlementAtomic(t *testing.T) {
 	}
 }
 
-// S-8
+// ST-8
 func TestResettle_ClawbackMayGoNegative(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 100)
@@ -275,7 +275,7 @@ func TestResettle_ClawbackMayGoNegative(t *testing.T) {
 	}
 }
 
-// S-10
+// ST-10
 func TestSettleBet_CreditsCurrencyStoredOnBet(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -287,7 +287,7 @@ func TestSettleBet_CreditsCurrencyStoredOnBet(t *testing.T) {
 	}
 }
 
-// S-10
+// ST-10
 func TestSettleBet_MissingAccountWritesNothing(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "USD", 1000)
@@ -307,7 +307,7 @@ func TestSettleBet_MissingAccountWritesNothing(t *testing.T) {
 	e.db.PutItem(ctx, &dynamodb.PutItemInput{TableName: &e.st.Table, Item: saved.Item}) // restore for the invariant check
 }
 
-// S-11
+// ST-11
 func TestSettleBet_CreditOverflowIsError(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", math.MaxInt64-50)
@@ -321,7 +321,7 @@ func TestSettleBet_CreditOverflowIsError(t *testing.T) {
 	}
 }
 
-// S-12
+// ST-12
 func TestSettleBatch_SameUserSerialNoSelfConflict(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "heavy", "MXN", 100_000)

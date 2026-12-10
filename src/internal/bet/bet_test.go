@@ -25,7 +25,7 @@ type fixedQuote odds.Quote
 
 func (q fixedQuote) Quote(string, string) (odds.Quote, bool) { return odds.Quote(q), true }
 
-// P-10
+// PL-10
 func TestPlaceRejectsInvalidAmounts(t *testing.T) {
 	now := time.Now()
 	p := &Placer{Store: failStore{t}, MaxAge: time.Second, Now: func() time.Time { return now }, NewID: func() string { return "b1" },

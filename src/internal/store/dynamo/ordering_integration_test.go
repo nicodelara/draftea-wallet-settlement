@@ -14,7 +14,7 @@ import (
 	"github.com/nicodelara/draftea-wallet-settlement/src/internal/store/dynamo"
 )
 
-// S-13, the ordering contract of ADR-003 (U-2): user_seq is per (user_id, currency).
+// ST-13, the ordering contract of ADR-003 (U-2): user_seq is per (user_id, currency).
 // Each currency has its own sequence, gapless and unique; the two advance independently;
 // and nothing here asserts an order between currencies.
 func TestUserSeq_IndependentPerCurrency(t *testing.T) {

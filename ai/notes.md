@@ -23,5 +23,5 @@ Nicolás made every decision. For each open question the AI proposed 2 or 3 opti
 ## What we verified and how
 
 - **AWS documentation:** GSI writes and throttling, stream records in one transaction, DynamoDB Streams vs Kinesis, warm throughput, on-demand quotas.
-- **Tests:** 31 tests (10 unit, 21 against DynamoDB Local), all passing with `-race -count=5`. Mutation checks: a weakened version guard fails S-1, S-3, S-4, S-5 ("paid twice"); without the `user_seq` and funds conditions `available` reaches -2,500; without only `user_seq`, sequences repeat.
+- **Tests:** 31 tests (10 unit, 21 against DynamoDB Local), all passing with `-race -count=5`. Mutation checks: a weakened version guard fails ST-1, ST-3, ST-4, ST-5 ("paid twice"); without the `user_seq` and funds conditions `available` reaches -2,500; without only `user_seq`, sequences repeat.
 - **Not verified:** GSI write inside a transaction (P-18), Lambda scale-up on SQS, DynamoDB Local vs the real service under contention.

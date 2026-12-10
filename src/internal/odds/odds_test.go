@@ -10,7 +10,7 @@ import (
 	"github.com/nicodelara/draftea-wallet-settlement/src/internal/ledger"
 )
 
-// P-9
+// PL-9
 func TestOddsDecide(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	maxAge := 2 * time.Second // test value (A-17)
@@ -53,7 +53,7 @@ func TestOddsDecide(t *testing.T) {
 	}
 }
 
-// P-10
+// PL-10
 func TestPayoutFloorAndOverflow(t *testing.T) {
 	cases := []struct {
 		stake ledger.Cents
@@ -80,7 +80,7 @@ func TestPayoutFloorAndOverflow(t *testing.T) {
 	}
 }
 
-// P-10: Payout agrees with arbitrary-precision arithmetic, or reports overflow, for any input.
+// PL-10: Payout agrees with arbitrary-precision arithmetic, or reports overflow, for any input.
 func FuzzPayoutMatchesBigInt(f *testing.F) {
 	f.Add(int64(100), int64(18333))
 	f.Add(int64(math.MaxInt64), int64(10_000))

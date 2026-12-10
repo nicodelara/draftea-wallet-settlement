@@ -2,17 +2,15 @@
 
 ## The problem
 
-A sports-betting wallet on AWS in Go, for a team of 6 with on-call. Placement bursts reach 12,000 bets/s, with p99 under 400 ms and 99.95% availability. After a market resolves, 95% of up to 500,000 open bets must settle within 60 s and all within 5 minutes. Money must never be lost, created or paid twice, even with late, duplicate, out-of-order or corrected results.
+A sports-betting wallet on AWS in Go, for a team of 6. Placement bursts reach 12,000 bets/s (p99 under 400 ms, 99.95% availability); 95% of up to 500,000 open bets must settle within 60 s, all within 5 minutes. Money must never be lost, created or paid twice, even with late, duplicate, out-of-order or corrected results.
 
 ## Architecture at a glance
 
-DynamoDB holds the ledger, balances and bets in one table with a sharded `by_market` GSI. Placement runs on Fargate; settlement fans out through SQS to Lambda workers. Kinesis change data capture is the outbox, and Firehose archives to S3. See [`docs/architecture.md`](docs/architecture.md), [`docs/data-and-events.md`](docs/data-and-events.md) and [`docs/operations.md`](docs/operations.md).
+DynamoDB holds the ledger, balances and bets in one table. Placement runs on Fargate; settlement fans out through SQS to Lambda workers. Kinesis CDC is the outbox, archived to S3. Details: [`docs/architecture.md`](docs/architecture.md).
 
 ## Key decisions
 
-Full options and weak points: [`ai/decision-log.md`](ai/decision-log.md).
-
-- [ADR-001](docs/decisions/ADR-001-ledger-source-of-truth.md): double-entry append-only ledger; balance projected in the same transaction; `int64` centavos; currency in the balance key.
+- [ADR-001](docs/decisions/ADR-001-ledger-source-of-truth.md): double-entry append-only ledger; balance projected in the same transaction; currency in the balance key.
 - [ADR-002](docs/decisions/ADR-002-dynamodb-atomic-placement.md): one `TransactWriteItems` with a balance condition; pre-warmed capacity is a permanent floor.
 - [ADR-003](docs/decisions/ADR-003-idempotency-and-outbox.md): deterministic ledger IDs as the idempotency guard; Kinesis CDC as the outbox; optimistic `user_seq`, ordered per (user, currency).
 - [ADR-004](docs/decisions/ADR-004-odds-policy.md): accept equal or better odds; fail closed on stale odds; odds as `int64` x10^4.
@@ -31,14 +29,19 @@ make test-stress        # integration tests, -race -count=3
 
 ## What is tested
 
-31 tests: 10 unit (one fuzz) and 21 against DynamoDB Local. They try to break the design: 50 concurrent bets on one balance never overdraw; a replayed idempotency key returns the original bet; a version race (older worker writes after a newer one) pays once; clawback is the only path that may go negative; `user_seq` is gapless per (user, currency). Every integration test ends with a ledger invariant check. See [`src/README.md`](src/README.md) and [`ai/notes.md`](ai/notes.md).
+31 tests: 10 unit (one fuzz) and 21 against DynamoDB Local. They try to break the design: concurrent bets on one balance never overdraw; a replayed key returns the original bet; a version race pays once; only clawback may go negative. See [`src/README.md`](src/README.md) and [`ai/notes.md`](ai/notes.md).
 
 ## Known limits and open questions
 
-- DynamoDB Local does not prove contention or throttling; the load test in [`docs/operations.md`](docs/operations.md) is not yet run.
-- Not implemented: fan-out, late-bet consumer, event translator, odds cache, wallet service ([`specs/README.md`](specs/README.md)).
-- Unverified: GSI write cost inside a transaction (P-18), Lambda scale-up on SQS.
+- DynamoDB Local does not prove contention or throttling; the load test ([`docs/operations.md`](docs/operations.md)) is not yet run. Not implemented: fan-out, late-bet consumer, event translator, odds cache, wallet service ([`specs/README.md`](specs/README.md)). Unverified: GSI write cost inside a transaction (P-18), Lambda scale-up on SQS.
 - Questions for Draftea ([`docs/assumptions.md`](docs/assumptions.md)): clawback policy (A-02), odds freshness (A-17), minimum odds (A-19), currencies and data residency (A-09).
+
+## IDs used in this repo
+
+- D-01..D-06 design decisions; C-01..C-07 conflicts in the brief; P-01..P-18 pending items; N-01 analysis note; O-1..O-3 operations decisions; U-1..U-3 `user_seq`, ordering and replay decisions: all in `ai/decision-log.md`.
+- A-01..A-19 assumptions (`docs/assumptions.md`). G-01..G-16 guardrails (`specs/guardrails.md`).
+- PL-1..PL-10 and ST-1..ST-13: acceptance criteria of the placement and settlement tasks (`specs/tasks/`).
+- The conversation transcript uses older names: P-n and S-n for criteria, G-n and S-n for Go-slice and specs choices, bare brief section numbers.
 
 ## Repository layout
 

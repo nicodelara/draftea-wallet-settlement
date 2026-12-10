@@ -59,7 +59,7 @@ func placeConcurrently(t *testing.T, e *env, n int) *placeCounts {
 	return &c
 }
 
-// P-1
+// PL-1
 func TestPlaceBet_ConcurrentBetsNeverOverdraw(t *testing.T) {
 	e := newEnv(t)
 	e.st.MaxAttempts = 500 // test value: large enough that contention is not expected
@@ -76,7 +76,7 @@ func TestPlaceBet_ConcurrentBetsNeverOverdraw(t *testing.T) {
 	}
 }
 
-// P-2
+// PL-2
 func TestPlaceBet_LedgerZeroSumAndProjectionMatches(t *testing.T) {
 	e := newEnv(t)
 	e.st.MaxAttempts = 500
@@ -91,7 +91,7 @@ func TestPlaceBet_LedgerZeroSumAndProjectionMatches(t *testing.T) {
 	e.checkInvariants(t) // zero-sum per currency, projection == postings, gapless user_seq
 }
 
-// P-3
+// PL-3
 func TestPlaceBet_ReplayReturnsOriginal(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -124,7 +124,7 @@ func TestPlaceBet_ReplayReturnsOriginal(t *testing.T) {
 	}
 }
 
-// P-4
+// PL-4
 func TestPlaceBet_SameKeyDifferentPayloadRejected(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -140,7 +140,7 @@ func TestPlaceBet_SameKeyDifferentPayloadRejected(t *testing.T) {
 	}
 }
 
-// P-5
+// PL-5
 func TestPlaceBet_ConcurrentSameKeyWritesOnce(t *testing.T) {
 	e := newEnv(t)
 	e.st.MaxAttempts = 500
@@ -177,7 +177,7 @@ func TestPlaceBet_ConcurrentSameKeyWritesOnce(t *testing.T) {
 	}
 }
 
-// P-6
+// PL-6
 func TestPlaceBet_CurrencyMismatchRejected(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -192,7 +192,7 @@ func TestPlaceBet_CurrencyMismatchRejected(t *testing.T) {
 	}
 }
 
-// P-7
+// PL-7
 func TestPlaceBet_DebitsBalanceOfBetCurrency(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 1000)
@@ -203,7 +203,7 @@ func TestPlaceBet_DebitsBalanceOfBetCurrency(t *testing.T) {
 	}
 }
 
-// P-8
+// PL-8
 func TestPlaceBet_InsufficientFundsWritesNothing(t *testing.T) {
 	e := newEnv(t)
 	e.seed(t, "u1", "MXN", 99)

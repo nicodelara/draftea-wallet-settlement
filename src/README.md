@@ -44,35 +44,35 @@ Integration tests have the `integration` build tag and call `t.Skip` when `DYNAM
 
 | ID | Test | Kind |
 |---|---|---|
-| P-1 | `TestPlaceBet_ConcurrentBetsNeverOverdraw` (50 goroutines, a watcher reads the balance during the race) | integration |
-| P-2 | `TestPlaceBet_LedgerZeroSumAndProjectionMatches` | integration |
-| P-3 | `TestPlaceBet_ReplayReturnsOriginal` (same balance, balance exhausted, odds worse, market suspended) | integration |
-| P-4 | `TestPlaceBet_SameKeyDifferentPayloadRejected` | integration |
-| P-5 | `TestPlaceBet_ConcurrentSameKeyWritesOnce` | integration |
-| P-6, P-7 | `TestPlaceBet_CurrencyMismatchRejected`, `TestPlaceBet_DebitsBalanceOfBetCurrency` | integration |
-| P-8 | `TestPlaceBet_InsufficientFundsWritesNothing` | integration |
-| P-9 | `TestOddsDecide` | unit |
-| P-10 | `TestPayoutFloorAndOverflow`, `FuzzPayoutMatchesBigInt`, `TestPlaceRejectsInvalidAmounts`, `TestPlaceRejectsOverflowAtAcceptedOdds` | unit |
-| S-1 | `TestSettleBet_FirstSettlementPaysOnce` (10 concurrent first settlements) | integration |
-| S-2 | `TestSettleBet_LostAndVoidPostings`, `TestPostingsZeroSumPerOutcome` | integration, unit |
-| S-3 | `TestSettleBet_VersionRace_OlderWorkerLosesAfterNewerSettled` (double-payment regression) | integration |
-| S-4 | `TestSettleBet_VersionRace_NewerWorkerResettlesAfterOlderCommitted` | integration |
-| S-5 | `TestSettleBet_StressMixedVersions` (40 bets x 3 versions, 120 goroutines, shuffled) | integration |
-| S-6, S-7 | `TestResettle_UnchangedOutcomeWritesNothing`, `TestResettle_ReversalAndNewSettlementAtomic` | integration |
-| S-8, S-9 | `TestResettle_ClawbackMayGoNegative`, `TestStoreOnlyClawbackOmitsAvailableCondition` | integration, unit |
-| S-10 | `TestSettleBet_CreditsCurrencyStoredOnBet`, `TestSettleBet_MissingAccountWritesNothing` | integration |
-| S-11 | `TestSettleBet_CreditOverflowIsError` | integration |
-| S-12 | `TestSettleBatch_SameUserSerialNoSelfConflict` | integration |
-| S-13 | `TestUserSeq_IndependentPerCurrency` (MXN and USD of one user, concurrent placements and settlements; each sequence exactly 1..n, independent lengths) | integration |
+| PL-1 | `TestPlaceBet_ConcurrentBetsNeverOverdraw` (50 goroutines, a watcher reads the balance during the race) | integration |
+| PL-2 | `TestPlaceBet_LedgerZeroSumAndProjectionMatches` | integration |
+| PL-3 | `TestPlaceBet_ReplayReturnsOriginal` (same balance, balance exhausted, odds worse, market suspended) | integration |
+| PL-4 | `TestPlaceBet_SameKeyDifferentPayloadRejected` | integration |
+| PL-5 | `TestPlaceBet_ConcurrentSameKeyWritesOnce` | integration |
+| PL-6, PL-7 | `TestPlaceBet_CurrencyMismatchRejected`, `TestPlaceBet_DebitsBalanceOfBetCurrency` | integration |
+| PL-8 | `TestPlaceBet_InsufficientFundsWritesNothing` | integration |
+| PL-9 | `TestOddsDecide` | unit |
+| PL-10 | `TestPayoutFloorAndOverflow`, `FuzzPayoutMatchesBigInt`, `TestPlaceRejectsInvalidAmounts`, `TestPlaceRejectsOverflowAtAcceptedOdds` | unit |
+| ST-1 | `TestSettleBet_FirstSettlementPaysOnce` (10 concurrent first settlements) | integration |
+| ST-2 | `TestSettleBet_LostAndVoidPostings`, `TestPostingsZeroSumPerOutcome` | integration, unit |
+| ST-3 | `TestSettleBet_VersionRace_OlderWorkerLosesAfterNewerSettled` (double-payment regression) | integration |
+| ST-4 | `TestSettleBet_VersionRace_NewerWorkerResettlesAfterOlderCommitted` | integration |
+| ST-5 | `TestSettleBet_StressMixedVersions` (40 bets x 3 versions, 120 goroutines, shuffled) | integration |
+| ST-6, ST-7 | `TestResettle_UnchangedOutcomeWritesNothing`, `TestResettle_ReversalAndNewSettlementAtomic` | integration |
+| ST-8, ST-9 | `TestResettle_ClawbackMayGoNegative`, `TestStoreOnlyClawbackOmitsAvailableCondition` | integration, unit |
+| ST-10 | `TestSettleBet_CreditsCurrencyStoredOnBet`, `TestSettleBet_MissingAccountWritesNothing` | integration |
+| ST-11 | `TestSettleBet_CreditOverflowIsError` | integration |
+| ST-12 | `TestSettleBatch_SameUserSerialNoSelfConflict` | integration |
+| ST-13 | `TestUserSeq_IndependentPerCurrency` (MXN and USD of one user, concurrent placements and settlements; each sequence exactly 1..n, independent lengths) | integration |
 | extra | `TestCheckZeroSum`, `TestAddCentsOverflow`, `TestMakePlan` | unit |
 
 ## Do the tests catch bugs?
 
 Each condition was broken on purpose (the code was then restored), and these tests failed:
 
-- **First-settlement guard reduced to `attribute_exists(PK)`**, which behaves like the old status-only guard: S-1, S-3, S-4 and S-5 failed, and the invariant check reported "settle v1 is in effect next to v3 (paid twice)".
-- **Both the `user_seq` and the `available >= stake` conditions neutralised, read check kept:** P-1 failed, and the watcher saw `available` reach -2,500.
-- **Only the `user_seq` condition neutralised:** `available` stayed correct, because the funds condition still protects it, but P-1, P-2 and S-5 failed: ten placements shared `user_seq` 2, and settlements shared values too. `TestUserSeq_IndependentPerCurrency` also failed (MXN values were not exactly 1..25).
+- **First-settlement guard reduced to `attribute_exists(PK)`**, which behaves like the old status-only guard: ST-1, ST-3, ST-4 and ST-5 failed, and the invariant check reported "settle v1 is in effect next to v3 (paid twice)".
+- **Both the `user_seq` and the `available >= stake` conditions neutralised, read check kept:** PL-1 failed, and the watcher saw `available` reach -2,500.
+- **Only the `user_seq` condition neutralised:** `available` stayed correct, because the funds condition still protects it, but PL-1, PL-2 and ST-5 failed: ten placements shared `user_seq` 2, and settlements shared values too. `TestUserSeq_IndependentPerCurrency` also failed (MXN values were not exactly 1..25).
 - **Ledger item `currency` attribute hard-coded to MXN:** `TestUserSeq_IndependentPerCurrency` and the invariant check failed on the USD items.
 
 ## What these tests prove and what they do not
@@ -81,7 +81,7 @@ Each condition was broken on purpose (the code was then restored), and these tes
 - **They do not prove behaviour under production contention or throttling.** DynamoDB Local may not reproduce throttling or `TransactionConflict` the way the service does (to verify). Latency, capacity and p99 belong to the load test in `docs/operations.md`.
 - **Observed with DynamoDB Local 3.3.2:**
   - It returns per-item `CancellationReasons`, which the store uses for replay and for `ErrLedgerIDExists`.
-  - P-1 gave exactly 10 accepted and 40 rejected in every run, even with `MaxAttempts = 8`.
-  - S-5 needed about 520 contention retries for 120 calls.
+  - PL-1 gave exactly 10 accepted and 40 rejected in every run, even with `MaxAttempts = 8`.
+  - ST-5 needed about 520 contention retries for 120 calls.
   - Settling 30 bets of one user in parallel needed about 180 to 212 retries; settling them serially needed none.
 - **The fan-out is not covered:** the coordinator, SQS, the late-bet consumer and the odds cache are not implemented (`specs/README.md`).

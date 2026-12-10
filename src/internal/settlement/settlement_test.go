@@ -7,7 +7,7 @@ import (
 	"github.com/nicodelara/draftea-wallet-settlement/src/internal/ledger"
 )
 
-// S-2 (unit)
+// ST-2 (unit)
 func TestPostingsZeroSumPerOutcome(t *testing.T) {
 	for _, c := range []struct {
 		o                 Outcome

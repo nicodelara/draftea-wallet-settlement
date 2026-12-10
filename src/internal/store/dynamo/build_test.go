@@ -12,7 +12,7 @@ import (
 	"github.com/nicodelara/draftea-wallet-settlement/src/internal/settlement"
 )
 
-// S-9: every built write that lowers available is guarded by "available >= x",
+// ST-9: every built write that lowers available is guarded by "available >= x",
 // except a re-settlement flagged as clawback (G-09, ADR-006).
 func TestStoreOnlyClawbackOmitsAvailableCondition(t *testing.T) {
 	st := &Store{Table: "t", Shards: 4}

@@ -64,16 +64,16 @@ Errors (sentinels, `errors.Is`): `ErrInvalidAmount` (stake <= 0), `ErrInvalidOdd
 
 | # | Given / When / Then | Test |
 |---|---|---|
-| P-1 | Given one MXN balance of 1,000 and 50 goroutines each placing stake 100 with different keys, then exactly 10 are accepted and 40 get `ErrInsufficientFunds` (none `ErrContention` with `MaxAttempts` raised for the test); `available` is 0, never below; `pending_stakes` is 1,000. | `TestPlaceBet_ConcurrentBetsNeverOverdraw` (integration) |
-| P-2 | Given P-1 finished, then ledger postings sum to zero per currency and the balance equals the sum of the user's postings (seed deposit included). | `TestPlaceBet_LedgerZeroSumAndProjectionMatches` (integration) |
-| P-3 | Given an accepted bet, when the same key and payload are sent again, then the same bet is returned with `replayed = true` and nothing new is written, even if the balance is now exhausted or the odds have moved worse (subtests). | `TestPlaceBet_ReplayReturnsOriginal` (integration) |
-| P-4 | Given an accepted bet, when the same key comes with another stake, then `ErrIdempotencyKeyReuse` and nothing is written. | `TestPlaceBet_SameKeyDifferentPayloadRejected` (integration) |
-| P-5 | When 20 goroutines send the same key and payload at once, then one bet and one ledger transaction exist, all calls return the same bet ID, and the stake is debited once. | `TestPlaceBet_ConcurrentSameKeyWritesOnce` (integration) |
-| P-6 | Given a user with only an MXN balance, when a USD bet is placed, then `ErrCurrencyMismatch`, no bet, no ledger transaction, no USD balance item is created and MXN is unchanged. | `TestPlaceBet_CurrencyMismatchRejected` (integration) |
-| P-7 | Given MXN and USD balances, when a USD bet is placed, then only the USD balance changes. | `TestPlaceBet_DebitsBalanceOfBetCurrency` (integration) |
-| P-8 | When funds are insufficient, then no bet and no ledger transaction exist (all or nothing). | `TestPlaceBet_InsufficientFundsWritesNothing` (integration) |
-| P-9 | Odds rule table: same version accepts offered odds; better or equal accepts current odds; worse rejects with current odds; suspended rejects; age > `maxAge` rejects, age == `maxAge` accepts. | `TestOddsDecide` (unit) |
-| P-10 | Payout is floor division, matches `math/big` on random inputs, and returns `ErrOverflow` instead of wrapping; non-positive stake and odds below 10^4 are rejected. | `TestPayoutFloorAndOverflow`, `FuzzPayoutMatchesBigInt`, `TestPlaceRejectsInvalidAmounts` (unit) |
+| PL-1 | Given one MXN balance of 1,000 and 50 goroutines each placing stake 100 with different keys, then exactly 10 are accepted and 40 get `ErrInsufficientFunds` (none `ErrContention` with `MaxAttempts` raised for the test); `available` is 0, never below; `pending_stakes` is 1,000. | `TestPlaceBet_ConcurrentBetsNeverOverdraw` (integration) |
+| PL-2 | Given PL-1 finished, then ledger postings sum to zero per currency and the balance equals the sum of the user's postings (seed deposit included). | `TestPlaceBet_LedgerZeroSumAndProjectionMatches` (integration) |
+| PL-3 | Given an accepted bet, when the same key and payload are sent again, then the same bet is returned with `replayed = true` and nothing new is written, even if the balance is now exhausted or the odds have moved worse (subtests). | `TestPlaceBet_ReplayReturnsOriginal` (integration) |
+| PL-4 | Given an accepted bet, when the same key comes with another stake, then `ErrIdempotencyKeyReuse` and nothing is written. | `TestPlaceBet_SameKeyDifferentPayloadRejected` (integration) |
+| PL-5 | When 20 goroutines send the same key and payload at once, then one bet and one ledger transaction exist, all calls return the same bet ID, and the stake is debited once. | `TestPlaceBet_ConcurrentSameKeyWritesOnce` (integration) |
+| PL-6 | Given a user with only an MXN balance, when a USD bet is placed, then `ErrCurrencyMismatch`, no bet, no ledger transaction, no USD balance item is created and MXN is unchanged. | `TestPlaceBet_CurrencyMismatchRejected` (integration) |
+| PL-7 | Given MXN and USD balances, when a USD bet is placed, then only the USD balance changes. | `TestPlaceBet_DebitsBalanceOfBetCurrency` (integration) |
+| PL-8 | When funds are insufficient, then no bet and no ledger transaction exist (all or nothing). | `TestPlaceBet_InsufficientFundsWritesNothing` (integration) |
+| PL-9 | Odds rule table: same version accepts offered odds; better or equal accepts current odds; worse rejects with current odds; suspended rejects; age > `maxAge` rejects, age == `maxAge` accepts. | `TestOddsDecide` (unit) |
+| PL-10 | Payout is floor division, matches `math/big` on random inputs, and returns `ErrOverflow` instead of wrapping; non-positive stake and odds below 10^4 are rejected. | `TestPayoutFloorAndOverflow`, `FuzzPayoutMatchesBigInt`, `TestPlaceRejectsInvalidAmounts` (unit) |
 
 ## Test harness
 
@@ -82,4 +82,4 @@ Errors (sentinels, `errors.Is`): `ErrInvalidAmount` (stake <= 0), `ErrInvalidOdd
 - Integration test files carry the `integration` build tag and also call `t.Skip` when `DYNAMODB_ENDPOINT` is unset.
 - Each integration test creates its own table (`wallet_<random>`, with the `by_market` GSI, on-demand) and deletes it in cleanup. Test fixtures seed accounts with a `deposit#seed-...` ledger transaction (`user:available` +X, `external:deposits` -X) so zero-sum holds from the start.
 - Every integration test ends with the invariant check of G-14, which also checks that `user_seq` is gapless and unique per balance transaction and currency (U-2) (two ledger items share a value only as reversal plus new settlement).
-- **Known limit:** DynamoDB Local may not reproduce production throttling or transaction-conflict behaviour exactly (to verify). These tests prove the condition logic (no overdraft, idempotency, atomicity), not contention at 12k/s. Contention is covered by the load test in `docs/operations.md`. Observed with DynamoDB Local 3.3.2: it returns per-item `CancellationReasons`, which step 3(c) relies on, and P-1 gave exactly 10 accepted and 40 rejected in every run.
+- **Known limit:** DynamoDB Local may not reproduce production throttling or transaction-conflict behaviour exactly (to verify). These tests prove the condition logic (no overdraft, idempotency, atomicity), not contention at 12k/s. Contention is covered by the load test in `docs/operations.md`. Observed with DynamoDB Local 3.3.2: it returns per-item `CancellationReasons`, which step 3(c) relies on, and PL-1 gave exactly 10 accepted and 40 rejected in every run.
