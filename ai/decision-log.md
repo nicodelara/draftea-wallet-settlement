@@ -113,6 +113,13 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
 - **Verified in the AWS docs:** warm throughput can be raised per table and per GSI, is charged, and cannot be lowered afterwards, so pre-warming is a one-off. The default on-demand quota is 40,000 read and 40,000 write request units per table, adjustable, which must be raised above about 140k writes and about 120k reads.
 - **Weakest point:** Lambda's scale-up speed on SQS is not verified; cost depends on a volume we do not know (A-10).
 
+### U-1: How `user_seq` is assigned (found while writing the specs)
+
+- **Problem:** ADR-003 orders events per user by `user_seq`, incremented on the balance item, but every ledger item needs the value too, and DynamoDB cannot return an incremented value inside a transaction.
+- **Options:** (A) optimistic: strongly consistent read of the balance, write with condition `user_seq = :read`, retry the loop on failure; (B) the balance item carries `user_seq` plus a summary of the last transaction, and the translator derives events from the balance image, which breaks "one event from one ledger item"; (C) no per-user sequence, consumers order by other means, which loses gap detection. AI recommendation A (about 70%).
+- **Decision (Nicolás, 2026-12-10):** A, with two adjustments. (1) The read picks the error: placement returns `currency_mismatch` or `insufficient_funds` from it before writing; the condition still protects correctness, and if it fails anyway the loop re-reads. (2) Settlement serializes bets of the same user within a batch, to avoid self-inflicted conflicts; cross-batch conflicts are handled by the retry loop. Recorded in ADR-003 and ADR-005.
+- **Weakest point:** one more strong read per write (about 12k read units/s at the burst) and its latency inside p99; retries under same-user concurrency.
+
 ---
 
 ## Pending by section
@@ -180,6 +187,7 @@ Ordered by impact on the design. Each assumption is **Proposed** until Nicolás 
 | A-17 | Odds freshness threshold | Configurable per market type (live vs pre-match); the value is set by Draftea, not by us | What maximum odds age is acceptable for live and for pre-match markets? | Proposed |
 | A-12 | Bets per user per market | Unknown; credits for the same user in the same market can be coalesced into one balance write | How many bets does a typical user hold on one market? | Proposed |
 | A-18 | House exposure in real time | The exact house balance is computed daily; intraday figures are approximate | Does risk or finance need exact house exposure in real time? | Proposed |
+| A-19 | Minimum odds | Odds below 1.0000 (10^4) are rejected at placement, so winnings are never negative (ADR-004) | What is the minimum odds value you accept? | Proposed |
 
 ---
 

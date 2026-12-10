@@ -39,13 +39,16 @@ type PlaceStore interface {
 func (p *Placer) Place(ctx context.Context, r PlaceRequest) (b Bet, replayed bool, err error)
 ```
 
-Errors (sentinels, `errors.Is`): `ErrInvalidAmount` (stake <= 0), `ErrInvalidOdds` (odds < 10^4; minimum odds is an assumption, to confirm with Draftea), `ErrOverflow` (stake x odds does not fit `int64`), `ErrOddsWorse` (carries current odds), `ErrMarketUnavailable` (suspended or quote older than `maxAge`, A-17), `ErrInsufficientFunds`, `ErrCurrencyMismatch` (no balance item in the bet's currency), `ErrIdempotencyKeyReuse`, `ErrContention` (retryable with the same key).
+Errors (sentinels, `errors.Is`): `ErrInvalidAmount` (stake <= 0), `ErrInvalidOdds` (odds < 10^4, A-19), `ErrOverflow` (stake x odds does not fit `int64`), `ErrOddsWorse` (carries current odds), `ErrMarketUnavailable` (suspended or quote older than `maxAge`, A-17), `ErrInsufficientFunds`, `ErrCurrencyMismatch` (no balance item in the bet's currency), `ErrIdempotencyKeyReuse`, `ErrContention` (retryable with the same key).
 
 ## Flow
 
 1. Validate amounts. Reject if `Payout(stake, odds)` overflows, so settlement can never overflow.
-2. `odds.Decide`: same version accepts the offered odds; different version accepts the current odds if equal or better for the user, rejects if worse; a suspended or stale quote rejects. Stale means age > `maxAge`. If it rejects, first look up `tx#place#<user>#<key>`: if it exists, return that bet as a replay.
-3. `PlaceStore.Place` reads the balance (`ConsistentRead`), builds the transaction, commits. On cancellation it classifies by re-reading, in this order: (a) the ledger transaction exists: same `request_hash` returns the stored bet with `replayed = true`, a different hash is `ErrIdempotencyKeyReuse`; (b) the balance item is missing: `ErrCurrencyMismatch`; (c) `available < stake`: `ErrInsufficientFunds`; (d) otherwise `user_seq` moved or a transaction conflict: retry with jitter up to `MaxAttempts` (configuration), then `ErrContention`.
+2. `odds.Decide`: same version accepts the offered odds; different version accepts the current odds if equal or better for the user, rejects if worse; a suspended or stale quote rejects. Stale means age > `maxAge`. The implementation is "current >= offered, accept at current", so a client that claims better odds than the quote at the same version is rejected (G-11). If it rejects, first look up `tx#place#<user>#<key>`: if it exists, return that bet as a replay.
+3. `PlaceStore.Place` runs the optimistic loop (U-1, ADR-003):
+   - (a) Strongly consistent read of `balance#<bet currency>`. The read picks the error: missing item is `ErrCurrencyMismatch`, `available < stake` is `ErrInsufficientFunds`. Before returning either, look up `tx#place#<user>#<key>`: an earlier attempt with the same key may have spent the funds, and then the answer is the replay.
+   - (b) Write the transaction below with `user_seq = :read` in the balance condition. The condition protects correctness; the read only picks the error.
+   - (c) If cancelled and the cancellation reason of the ledger item is a failed condition, the key is already committed: the same `request_hash` returns the stored bet with `replayed = true`, a different hash is `ErrIdempotencyKeyReuse`. Any other failure goes back to (a), whose fresh read picks the error. After `MaxAttempts` (configuration) with jittered backoff, return `ErrContention`.
 
 ## DynamoDB items (one `TransactWriteItems`, table `wallet`)
 
@@ -55,7 +58,7 @@ Errors (sentinels, `errors.Is`): `ErrInvalidAmount` (stake <= 0), `ErrInvalidOdd
 | Ledger tx | `user#<id>` / `tx#place#<user>#<key>` | Put: `user_seq = :next`, `type = place`, `bet_id`, `request_hash`, postings `user:available -stake` and `user:pending_stakes +stake` (same currency), `created_at` | `attribute_not_exists(PK)` |
 | Bet | `bet#<id>` / `bet` | Put: all bet fields, `status = open`, `gsi_pk = market#<m>#<shard>`, `gsi_sk = bet#<id>` | `attribute_not_exists(PK)` |
 
-`request_hash` is SHA-256 over market, selection, currency, stake and offered odds and version. The shard is a hash of the bet ID modulo the shard count, a configuration value. `user_seq` is assigned by optimistic concurrency because DynamoDB cannot return an incremented value inside a transaction (ADR-001 and ADR-003 do not say how it is assigned; this task decides optimistic concurrency, to be confirmed).
+`request_hash` is SHA-256 over market, selection, currency, stake and offered odds and version. The shard is a hash of the bet ID modulo the shard count, a configuration value. `user_seq` is assigned by optimistic concurrency because DynamoDB cannot return an incremented value inside a transaction (U-1, ADR-003): `:next = :read + 1`, on the balance and on the ledger item.
 
 ## Acceptance criteria
 
@@ -74,8 +77,9 @@ Errors (sentinels, `errors.Is`): `ErrInvalidAmount` (stake <= 0), `ErrInvalidOdd
 
 ## Test harness
 
-- `src/docker-compose.yml`: service `amazon/dynamodb-local` (default port 8000, in-memory); dummy AWS credentials and region in the test environment.
-- `make test` runs unit tests with `go test -race ./...`; `make test-integration` starts compose and runs `go test -race -tags=integration ./...` with `DYNAMODB_ENDPOINT` set.
-- Integration tests call `t.Skip` when `DYNAMODB_ENDPOINT` is unset, so `make test` never needs Docker.
+- `src/docker-compose.yml`: service `amazon/dynamodb-local` (port 8000, `-inMemory -sharedDb`); `make dynamodb-up` starts it. Without Docker, the official DynamoDB Local jar with Java 17+ works the same (that is how the slice was run, see `src/README.md`).
+- `make test` runs unit tests with `go test -race ./...` and needs nothing else. `make test-integration` runs `go test -race -tags=integration -count=1 ./...` with `DYNAMODB_ENDPOINT` (default `http://localhost:8000`). `make test-stress` repeats them with `-count=3`.
+- Integration test files carry the `integration` build tag and also call `t.Skip` when `DYNAMODB_ENDPOINT` is unset.
 - Each integration test creates its own table (`wallet_<random>`, with the `by_market` GSI, on-demand) and deletes it in cleanup. Test fixtures seed accounts with a `deposit#seed-...` ledger transaction (`user:available` +X, `external:deposits` -X) so zero-sum holds from the start.
-- **Known limit:** DynamoDB Local may not reproduce production throttling or transaction-conflict behaviour exactly (to verify). These tests prove the condition logic (no overdraft, idempotency, atomicity), not contention at 12k/s. Contention is covered by the load test in `docs/operations.md`.
+- Every integration test ends with the invariant check of G-14, which also checks that `user_seq` is gapless and unique per balance transaction (two ledger items share a value only as reversal plus new settlement).
+- **Known limit:** DynamoDB Local may not reproduce production throttling or transaction-conflict behaviour exactly (to verify). These tests prove the condition logic (no overdraft, idempotency, atomicity), not contention at 12k/s. Contention is covered by the load test in `docs/operations.md`. Observed with DynamoDB Local 3.3.2: it returns per-item `CancellationReasons`, which step 3(c) relies on, and P-1 gave exactly 10 accepted and 40 rejected in every run.

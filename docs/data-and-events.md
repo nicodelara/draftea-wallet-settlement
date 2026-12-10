@@ -61,7 +61,7 @@ At the 12k/s burst that is about **84k WRU/s** for placement. Settlement at 7.9k
 
 - **Strong and atomic** inside one `TransactWriteItems`: a user's balance, the ledger transaction and the bet change together or not at all.
 - **Eventually consistent:** the market GSI, the CDC stream and everything downstream. The AWS docs warn that stream records of one transaction can arrive at different times and be interleaved with other transactions. Because of that, every public event is derived from a single ledger item. For example, `bet.settlement_corrected` comes from the `settle#<bet>#<v>` item, which carries `supersedes_tx` and the previous outcome and payout. No event depends on joining two records.
-- **Displayed balance** can lag up to about 1 second (A-08). The balance used at placement is always read in the transaction itself.
+- **Displayed balance** can lag up to about 1 second (A-08). The balance used at placement is read with a strongly consistent read that picks the error, and the transaction's condition protects it (ADR-003, U-1).
 
 ## House balance (P-03)
 

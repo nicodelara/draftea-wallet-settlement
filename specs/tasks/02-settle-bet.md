@@ -19,9 +19,12 @@ type Plan struct { Kind PlanKind /* First or Resettle */; Bet bet.Bet; Version, 
 func MakePlan(b bet.Bet, v int64, o Outcome) (Plan, Result, error) // pure; Result is a no-op or zero
 type Store interface {
   GetBet(ctx context.Context, id string) (bet.Bet, error) // ConsistentRead
-  Commit(ctx context.Context, p Plan) error                // ErrVersionConflict, ErrCurrencyMismatch, ErrContention
+  Commit(ctx context.Context, p Plan) error                // one attempt: ErrVersionConflict, ErrLedgerIDExists, ErrCurrencyMismatch, ErrContention, ErrOverflow
 }
 func (s *Settler) SettleBet(ctx context.Context, betID string, v int64, o Outcome) (Result, error)
+type Item struct { BetID, UserID string; Version int64; Outcome Outcome }
+// Bets of the same user run serially, different users concurrently (U-1, ADR-005).
+func (s *Settler) SettleBatch(ctx context.Context, items []Item) []error
 ```
 
 The bet item gains `outcome` and `payout` (the total credited to `available`, including the returned stake). Payout for `won` is `odds.Payout(stake, odds)`. `ErrVersionConflict` means the bet's version condition failed.
@@ -39,13 +42,13 @@ A reversal is the exact negation of the postings of the transaction it reverses.
 ## Flow (SettleBet)
 
 1. `GetBet`. `effective_version` absent: first settlement. Present and `>= v`: `NoOpVersion`. Present and `< v` with the same outcome: `NoOpUnchanged` (keeps `effective_version`, ADR-006). Otherwise re-settlement from `p` to `v`.
-2. `Commit`. On `ErrVersionConflict` go back to 1 (the re-read decides: `>= v` is a no-op, lower is the re-settlement path). `ErrContention` retries as in task 01. If the re-read shows no progress after `MaxAttempts`, return `ErrInvariantViolation` and write nothing.
+2. `Commit` makes one attempt; `SettleBet` owns the loop. On `ErrVersionConflict` or `ErrContention` go back to 1 (the re-read decides: `>= v` is a no-op, lower is the re-settlement path), with jittered backoff, up to `MaxAttempts`, then `ErrContention`. `ErrLedgerIDExists` (a ledger condition failed while the bet condition held) means the ledger and the bet disagree: return `ErrInvariantViolation` at once, nothing was written. The store tells these apart with the per-item cancellation reasons.
 
 ## DynamoDB items
 
-**First settlement** (3 items): the user's balance `balance#<bet.currency>`: `available += credit, pending_stakes -= stake, user_seq = :next`, condition `attribute_exists(PK) AND user_seq = :read AND pending_stakes >= :stake`. Ledger `tx#settle#<bet>#<v>` under the user, `attribute_not_exists(PK)`. Bet: `status = settled, outcome, payout, effective_version = :v`, condition `attribute_not_exists(effective_version)`.
+**First settlement** (3 items): the user's balance `balance#<bet.currency>`: `available += credit, pending_stakes -= stake, user_seq = :read + 1`, condition `attribute_exists(PK) AND user_seq = :read AND pending_stakes >= :stake`. `Commit` reads the balance with a strongly consistent read first (U-1). Ledger `tx#settle#<bet>#<v>` under the user, `attribute_not_exists(PK)`. Bet: `status = settled, outcome, payout, effective_version = :v`, condition `attribute_not_exists(effective_version)`.
 
-**Re-settlement** (4 items): balance `available += (newPayout - prevPayout)`, `user_seq` advanced by 2 (condition `attribute_exists(PK) AND user_seq = :read`; no `available >= x` condition, this is the clawback path when the delta is negative); ledger `tx#reverse#<bet>#<p>` and `tx#settle#<bet>#<v>`, both `attribute_not_exists(PK)`; bet: new `outcome`, `payout`, `effective_version = :v`, condition `effective_version = :p AND :p < :v`.
+**Re-settlement** (4 items): balance `available += (newPayout - prevPayout)`, `user_seq = :read + 1` on the balance and on both ledger items, because the sequence numbers balance transactions, not ledger items (condition `attribute_exists(PK) AND user_seq = :read`; no `available >= x` condition, this is the clawback path when the delta is negative); ledger `tx#reverse#<bet>#<p>` and `tx#settle#<bet>#<v>`, both `attribute_not_exists(PK)`; bet: new `outcome`, `payout`, `effective_version = :v`, condition `effective_version = :p AND :p < :v`.
 
 The credit uses the currency stored on the bet. A missing balance item is `ErrCurrencyMismatch` and nothing is written. `available` arithmetic uses `ledger.AddCents` in Go before the write.
 
@@ -64,5 +67,6 @@ The credit uses the currency stored on the bet. A missing balance item is `ErrCu
 | S-9 | Built transactions that lower `available` contain the condition `available >= :x`, except re-settlement with a negative delta, which is flagged `Clawback`. | `TestStoreOnlyClawbackOmitsAvailableCondition` (unit, over the built inputs) |
 | S-10 | Given a user with MXN and USD balances and a USD bet, then settlement credits USD only. Given the USD balance item missing, then `ErrCurrencyMismatch` and nothing is written. | `TestSettleBet_CreditsCurrencyStoredOnBet`, `TestSettleBet_MissingAccountWritesNothing` (integration) |
 | S-11 | A credit that would overflow `int64` returns `ErrOverflow` and writes nothing. | `TestSettleBet_CreditOverflowIsError` (integration) |
+| S-12 | Given a batch of 30 bets of one user mixed with bets of other users, when `SettleBatch` runs, then every bet is settled with no `user_seq` retries for that user, and the user's ledger `user_seq` values are gapless (1..n, matching the balance). | `TestSettleBatch_SameUserSerialNoSelfConflict` (integration) |
 
 Every integration test ends with the ledger invariant check from guardrail G-14.

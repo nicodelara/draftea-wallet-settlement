@@ -23,3 +23,4 @@ These are assumptions we made where the brief is silent; each lists what we woul
 | A-16 | No in-play bet delay; suspension plus odds freshness prevents past-posting | ADR-004 | In-play bet delay today? How long, and does p99 400 ms exclude it? |
 | A-17 | Odds freshness threshold configurable per market type; value set by Draftea | ADR-004, operations.md | Max odds age for live and pre-match? |
 | A-18 | Exact house balance daily; intraday figures approximate | data-and-events.md | Exact real-time house exposure needed? |
+| A-19 | Odds below 1.0000 (10^4) are rejected, so winnings are never negative | ADR-004, specs | Minimum odds accepted? |

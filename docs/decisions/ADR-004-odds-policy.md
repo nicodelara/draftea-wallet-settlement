@@ -22,7 +22,7 @@ An external odds service is the source of truth for prices, which change many ti
   - Current odds worse, or market suspended: reject and return the current odds.
 - **Fail closed on stale odds.** If the latest odds for a market are older than a freshness threshold, the market is treated as suspended and the placement is rejected as "market unavailable". The threshold is configurable per market type (live vs pre-match), and its value is set by Draftea (assumption A-17). There is no synchronous call to the odds service on the placement path.
 - **No live bet delay.** Past-posting is prevented by suspension plus the freshness threshold (assumption A-16).
-- **Odds are scaled `int64` with 4 decimals** (1.8333 is stored as 18333). Payout is `stake_cents * odds / 10^4` in integer arithmetic, rounded down to the centavo (assumption A-13). There is headroom: 10^9 centavos times 10^7 is 10^16, well below the `int64` maximum of about 9.2 x 10^18.
+- **Odds are scaled `int64` with 4 decimals** (1.8333 is stored as 18333). Odds below 1.0000 are rejected, so winnings are never negative (assumption A-19). Payout is `stake_cents * odds / 10^4` in integer arithmetic, rounded down to the centavo (assumption A-13). There is headroom: 10^9 centavos times 10^7 is 10^16, well below the `int64` maximum of about 9.2 x 10^18.
 
 ## What we give up
 

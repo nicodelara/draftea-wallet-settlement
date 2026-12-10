@@ -27,12 +27,15 @@ Four inputs can repeat: client retries of a placement, duplicate deposit confirm
 
 **The outbox is change data capture on the ledger.** Ledger items are insert-only, so every committed item is already a domain fact. Kinesis Data Streams for DynamoDB is used with 7-day retention, which is enough to recover a consumer that was down. A translator publishes versioned public events, and Firehose archives the stream to S3 for the long term. Consumers order events per user with `user_seq`, which is incremented on the balance item in every transaction. They do not use `ApproximateCreationDateTime`, and they deduplicate by transaction ID.
 
+**`user_seq` is assigned optimistically (U-1, decided 2026-12-10).** DynamoDB cannot return an incremented value inside a transaction, so every write that touches a user's balance reads the balance item with a strongly consistent read, writes with the extra condition `user_seq = :read`, and sets `user_seq = :read + 1` on the balance and the same value on the ledger item or items of that transaction. On a condition failure the whole read-check-write loop is retried, a bounded number of times, then a retryable error is returned. The read also picks the error to return (`currency_mismatch`, `insufficient_funds`); the condition is what protects correctness.
+
 ## What we give up
 
 - Consumers must tolerate duplicates and reordering. Both are documented Kinesis behaviours.
 - Public event schemas depend on a translator that must change with the table design.
 - Kinesis cost on top of DynamoDB (shards, change data capture units). The formula is in `docs/operations.md`.
 - Rejection records cost a write. After 24 hours, a retried key is evaluated again.
+- Optimistic `user_seq` (U-1) adds one strongly consistent read per balance write: about 12k read units/s at the placement burst (1 unit per read of an item up to 4 KB), plus about 7.9k/s for settlement, and one read round trip inside the placement p99. Retries happen only when the same user writes concurrently, which already conflicts in DynamoDB (`TransactionConflict` on the same item).
 
 ## Why not the others
 
