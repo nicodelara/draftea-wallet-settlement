@@ -2,7 +2,7 @@
 
 Exported: 2026-12-10 (America/Buenos_Aires). Conversation language: Spanish. Deliverables: English.
 
-Scope: this design-partner chat from the start of the take-home through the request that produced commit `a887eea` (market event ids include the type, `affected_bets` removed, GZIP archive).
+Scope: this design-partner chat from the start of the take-home through the request that produced commit `ce3bb14` (SLO measurement, 500k settlement time at 8k/s, balance rebuild; README trimmed to 5 decisions in `3dbab11`).
 Omitted stretch: Nicolás's message asking to export the transcript for review ("cuando termines lo de los ids…") and the replies that only executed that export and the first compliance measurement, through the delivery of the uncommitted export. Design decisions after that stretch are included.
 Redactions: none (GitHub username and local paths kept so repository links resolve). No messages rewritten or summarized.
 Timestamps: every message carries its recorded send time (America/Buenos_Aires, minute precision).
@@ -1686,5 +1686,71 @@ Sale unos **USD 23 por millón de apuestas**. El renglón que más pesa es Dynam
 *Friday, Dec 11, 2026, 12:20 AM (UTC-3)*
 
 **Draftea Challenge:** Cuando esté, te paso el costo recalculado, el conteo, los tests, la validación de los schemas y el transcript actualizado.
+
+---
+
+*Friday, Dec 11, 2026, 12:24 AM (UTC-3)*
+
+**Draftea Challenge:** Los dos arreglos y el gzip están en `a887eea`, y el transcript llega hasta ahí en `945952f`. Las dos cosas están pusheadas.
+
+- **`event_id`:** el formato quedó `result#<market>#<version>#<type>`, con el tipo corto, por ejemplo `result#m_7#3#result_received`, para seguir el estilo de `place#` y `settle#`. Cada schema de market obliga a que el id termine en su propio tipo. La decisión quedó como U-4 en el log, tomada por vos y con su razón.
+- **`affected_bets`:** lo saqué del catálogo, del schema y del ejemplo. El que necesite ese conteo lo saca de los `bet.settlement_corrected`.
+- **Archivo:** Firehose escribe con GZIP, que no tiene cargo extra según la página de precios de Firehose. El ratio de compresión quedó en 2:1 como supuesto conservador: no lo medimos y AWS no publica ninguno. S3 al mes 12 baja de USD 1,574 a **796** (34,613 GB × 0.023). Firehose más S3 baja de 2,010 a **1,230**.
+- **Costo nuevo:** **~USD 11,400/mes** (±30% da 8,000 a 14,900), o sea unos **USD 22 por millón de apuestas**. El renglón que domina sigue siendo DynamoDB requests (47%), después Kinesis (20%) y después el archivo (11%).
+- **Riesgo del archivo:** lo bajé a una línea, sin sacarlo, porque a los 5 años S3 sigue en ~USD 4,000/mes, más o menos un tercio del total actual.
+
+**Conteo (`wc -w`):** README 498, assumptions 494, architecture 1639, data-and-events **2490** de 2500, operations 1465, ADRs 496/497/499/454/500/499, notes 500.
+
+**Schemas:** los 14 ejemplos validan con ajv en modo strict, y rechaza los 12 casos inválidos. Entre esos hay 5 casos nuevos: el id viejo sin el tipo, el tipo completo con `market.` y el id que termina en el tipo de otro evento.
+
+**Tests:** `go vet` da limpio. Con `-race` pasan los unitarios y los 31 de integración (60 contando subtests), sin skips ni fallas.
+
+---
+
+*Friday, Dec 11, 2026, 12:50 AM (UTC-3)*
+
+**Nicolás:** una cosa mas: el readme tiene 6 decisiones y el enunciado pide "the 5 decisions that matter most": dejá 5, fundí o sacá la menos importante (propongo la de odds) sin pasar las 500 palabras.
+
+---
+
+*Friday, Dec 11, 2026, 12:50 AM (UTC-3)*
+
+**Draftea Challenge:** Miro el README y te digo cómo queda.
+
+---
+
+*Friday, Dec 11, 2026, 12:51 AM (UTC-3)*
+
+**Draftea Challenge:** Listo y pusheado en `3dbab11`: el README queda con 5 decisiones y en 500 palabras justas por `wc -w`. Saqué la de odds, como proponías, porque es la única que no protege la plata.
+
+- La sección ahora se llama **"The 5 decisions that matter most"**, igual que en el enunciado, y lista ADR-001, 002, 003, 005 y 006.
+- ADR-004 sigue en `docs/decisions/` y el README lo menciona en una línea: "The odds policy (ADR-004) is a product rule, not a money-safety one." Así no parece que lo borramos, y queda la razón de por qué es el sexto.
+- Aproveché para arreglar la lista de IDs, que decía U-1..U-3 y ahora dice **U-1..U-4**, porque U-4 ya está en el decision log.
+
+No había otros ADR para fundir: los cinco que quedan son decisiones distintas. Fundir odds con ADR-002 hubiera ahorrado una línea, pero mezclaba una regla de producto con la atomicidad. El transcript llega hasta `a887eea`, así que este cambio todavía no está. Si querés, lo extiendo hasta `3dbab11`.
+
+---
+
+*Friday, Dec 11, 2026, 1:03 AM (UTC-3)*
+
+**Nicolás:** dos más contra el enunciado. 1) operations pide "slos and how you measure them": agregá en la tabla de slos cómo se mide cada uno (latencia y disponibilidad desde alb y métricas de la app, settlement como market.settled menos la hora del resultado), recortando para no pasar 1500. 2) la pregunta 3 pide cuánto tarda en liquidar 500k y la 5 cómo se reconstruye un saldo: en architecture, donde está la secuencia de settlement, sumá el tiempo a 8k/s (95% y total, mostrame la cuenta), y en la parte de fuente de verdad cómo se reconstruye un saldo desde los postings y el archivo s3. sin diseño nuevo. al final conteo, tests y transcript extendido hasta el último commit
+
+---
+
+*Friday, Dec 11, 2026, 1:03 AM (UTC-3)*
+
+**Draftea Challenge:** Dale: sumo cómo se mide cada SLO, el tiempo de liquidación a 8k/s con la cuenta a la vista y la reconstrucción de saldo. Cuando esté, te paso el conteo, los tests y el transcript extendido.
+
+---
+
+*Friday, Dec 11, 2026, 1:04 AM (UTC-3)*
+
+**Draftea Challenge:** Arranqué con los dos cambios. Te aviso cuando estén commiteados.
+
+---
+
+*Friday, Dec 11, 2026, 1:08 AM (UTC-3)*
+
+**Draftea Challenge:** Ya están leídos los docs, los schemas y los números existentes. Ahora estoy editando operations y architecture. Después vienen el conteo, los tests y el commit, y al final extiendo el transcript.
 
 ---
