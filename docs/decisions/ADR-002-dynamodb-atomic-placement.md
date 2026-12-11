@@ -24,23 +24,18 @@ A placement must debit the stake and create the bet atomically. Two concurrent b
 
 Option 2. A placement is one `TransactWriteItems` of 3 items:
 
-- **Balance item.** One per user and currency (`SK balance#<currency>`, A-09). It holds `available` and `pending_stakes` together, updated with `available = available - stake, pending_stakes = pending_stakes + stake` under the conditions `attribute_exists` and `available >= stake`. A bet in a currency the user has no balance item for fails the condition and is rejected as `currency_mismatch`. One item means one condition and one point of contention per user and currency.
+- **Balance item.** One per user and currency (`SK balance#<currency>`, A-09). It holds `available` and `pending_stakes` together, updated with `available = available - stake, pending_stakes = pending_stakes + stake` under the conditions `attribute_exists` and `available >= stake`. A bet in a currency the user has no balance item for fails the condition and is rejected as `currency_mismatch`.
 - **Ledger transaction item** with its postings embedded (ADR-001).
 - **Bet item.**
 
-If two bets race, one transaction succeeds. The other is cancelled with `TransactionCanceledException`, is retried, and then fails the balance condition, so it is rejected for insufficient funds. Bets are indexed by market in a GSI whose partition key is sharded (`market_id#shard`), so settling 500,000 bets does not concentrate writes on one partition. Kick-off times are known, so capacity for the table and the GSI is pre-warmed before big matches. Audit and ad-hoc queries run on exports to S3, queried with Athena.
+If two bets race, one succeeds; the other is cancelled, retried, and rejected for insufficient funds. Bets are indexed by market in a GSI sharded as `market_id#shard`, so settling 500,000 bets does not hit one partition. Table and GSI capacity are pre-warmed (see below).
 
 ## What we give up
 
-- **Cost grows linearly with volume.** Transactional writes cost 2 write units per item, plus 1 for the market GSI entry: about 7 per placement and about 84k/s at the burst. The GSI write was missing in the first version of this ADR; see `docs/data-and-events.md`.
+- **Cost grows linearly with volume.** Transactional writes cost 2 write units per item, plus 1 for the market GSI entry: about 7 per placement and about 84k/s at the burst. See `docs/data-and-events.md`.
 - **No strongly consistent per-market query.** Settlement reads open bets through an eventually consistent GSI and must handle that lag.
 - **No ad-hoc SQL on live data.** Audit queries depend on the S3 export pipeline.
 - **Pre-warmed capacity is a permanent floor, and we pay for raising it once.** DynamoDB warm throughput cannot be lowered after it is raised (verified, see operations.md). Unscheduled spikes up to that floor are therefore covered. The per-table quota must also be raised. Fargate pre-scaling still covers only scheduled matches.
-
-## Why not the others
-
-- **PostgreSQL** fits the relational ledger and costs less at high sustained volume. Its main risk, single-writer capacity at about 20k transactions/s, could not be verified in this submission, and 10x would require sharding.
-- **Per-user serialization** turns placement into request/response over a queue, which threatens p99 under 400 ms, and it is too much machinery for 6 engineers.
 
 ## What would make us change our mind
 

@@ -1,26 +1,38 @@
 # Assumptions
 <!-- Limit: 1 page -->
 
-These are assumptions we made where the brief is silent; each lists what we would ask Draftea, and all are Proposed until Draftea confirms.
+Assumptions where the brief is silent. All are Proposed until Draftea answers the question.
 
-| ID | Assumption | Used in | Question for Draftea |
-|----|------------|---------|----------------------|
-| A-01 | Single bets only; parlays out of scope, but the bet model does not block them | ADR-006 | Offer parlays/accumulators today or soon? |
-| A-02 | Corrections can arrive any time; re-settled with compensating entries; a clawback may leave a negative balance, recovered from future credits | ADR-006, operations.md | Max correction window? May we claw back paid winnings? Negative balance allowed? Provider version per result? Unrecovered debt: who absorbs it, when written off? Cancel a pending withdrawal to cover a correction? |
-| A-03 | Accept equal or better odds, reject worse; odds service pushes prices | ADR-004 | Rule when odds move? Tolerance? Push or request/response, and its SLA? |
-| A-04 | One real-money balance per user and currency (`balance#<currency>`), only MXN today; bonuses out of scope | ADR-001 | Bonus separate, consumed in what order? More than one currency per user? |
-| A-05 | Withdrawal reserves funds (pending), then completes or is released on provider callback | ADR-006, data-and-events.md | Withdrawal states? Failure callbacks? Withdraw winnings right after settlement? |
-| A-06 | Deposit confirmations carry a stable unique provider ID; chargebacks are reversal entries | ADR-003 | Stable unique confirmation ID? Deposits reversible later? |
-| A-07 | Voids from results provider or operator; no dead heat or partial voids; risk enforces stake and payout limits | — | Who can void? Dead heat or partial voids? Who enforces limits? |
-| A-08 | Displayed balance may lag about 1 s; balance at placement is strongly consistent | data-and-events.md | Stale displayed balance acceptable? How stale? |
-| A-09 | Regulatory reporting consumes our events asynchronously; currency is in the balance key (`balance#<currency>`, decided 2026-12-10), so a second currency is a new item, not a migration; placement and settlement reject a currency mismatch | ADR-001, ADR-002, data-and-events.md | What does the regulator need, how fast? Second currency = new country with data residency? |
-| A-10 | Daily volume unknown; size for peak and burst; several popular markets may resolve together | operations.md | Daily volume? Popular markets resolving at once? How is 99.95% measured? |
-| A-11 | Consumers need per-(user, currency) and per-market order, not global; replay of recent history | data-and-events.md | Global order needed? How far back to replay? |
-| A-12 | Bets per user per market unknown; same-user credits in one market can be coalesced | decision log (N-01) | Typical bets per user per market? |
-| A-13 | Payouts rounded down to the centavo | ADR-001, ADR-004 | Rounding rule, and who keeps the remainder? |
-| A-14 | 5-year retention via hot ledger plus immutable archive | operations.md | Daily volume to plan for? Accepted archive formats? |
-| A-15 | Big matches are scheduled, so capacity can be pre-warmed; DynamoDB warm throughput is a permanent floor, so unscheduled spikes up to it are covered; Fargate pre-scaling covers only scheduled matches | ADR-002, operations.md | Calendar of high-traffic events? Frequency of unscheduled spikes? |
-| A-16 | No in-play bet delay; suspension plus odds freshness prevents past-posting | ADR-004 | In-play bet delay today? How long, and does p99 400 ms exclude it? |
-| A-17 | Odds freshness threshold configurable per market type; value set by Draftea | ADR-004, operations.md | Max odds age for live and pre-match? |
-| A-18 | Exact house balance daily; intraday figures approximate | data-and-events.md | Exact real-time house exposure needed? |
-| A-19 | Odds below 1.0000 (10^4) are rejected, so winnings are never negative | ADR-004, specs | Minimum odds accepted? |
+| ID | Assumption | Question for Draftea |
+|----|------------|----------------------|
+| A-01 | Single bets only; the bet model does not block parlays | Parlays today or soon? |
+| A-02 | Corrections arrive any time, re-settled with compensating entries; a clawback may leave a negative balance, recovered from future credits | Correction window? Clawback allowed? Negative balance? Provider version per result? Who absorbs bad debt? |
+| A-03 | Accept equal or better odds; the odds service pushes prices | Rule and tolerance when odds move? Feed SLA? |
+| A-04 | One balance per user and currency, MXN only today; bonuses out of scope | Bonus balance? Several currencies per user? |
+| A-05 | Withdrawal reserves funds, then completes or is released on provider callback | Withdrawal states and failure callbacks? |
+| A-06 | Deposits carry a stable unique provider ID; chargebacks are reversals | Stable ID? Reversible deposits? |
+| A-07 | Provider or operator voids; no dead heat or partial voids; risk enforces limits | Who voids? Dead heat? |
+| A-08 | Displayed balance may lag about 1 s; balance at placement is strongly consistent | How stale may the display be? |
+| A-09 | Regulatory reporting reads events asynchronously; currency is in the balance key (decided 2026-12-10) | Regulator needs, how fast? Data residency? |
+| A-10 | Daily volume unknown; size for peak and burst | Daily volume? How is 99.95% measured? |
+| A-11 | Consumers need order per (user, currency) and per market, not global | Global order needed? Replay depth? |
+| A-12 | Bets per user per market unknown; same-user credits can be coalesced (N-01) | Typical bets per user per market? |
+| A-13 | Payouts rounded down to the centavo | Rounding rule; who keeps the remainder? |
+| A-14 | 5-year retention: hot ledger plus immutable archive | Accepted archive formats? |
+| A-15 | Big matches are scheduled; warm throughput is a permanent floor; Fargate pre-scales only for scheduled matches | Event calendar? Unscheduled spikes? |
+| A-16 | No in-play bet delay; suspension plus odds freshness prevent past-posting | Bet delay today? |
+| A-17 | Odds freshness threshold per market type, value set by Draftea | Max odds age, live and pre-match? |
+| A-18 | Exact house balance daily; intraday approximate | Real-time house exposure needed? |
+| A-19 | Odds below 1.0000 are rejected | Minimum odds accepted? |
+
+## Conflicts in the brief
+
+Quotes and reasoning in `ai/decision-log.md`.
+
+- **C-01** Fast settlement vs result corrections: resolved by D-06 (ADR-006); rules in A-02.
+- **C-02** Fresh odds vs placement latency and availability: open (resolved by D-04, ADR-004).
+- **C-03** Immutable records vs corrections: open (shapes D-01, ADR-001).
+- **C-04** Goal burst and settlement hit the same wallets: resolved by D-05 (ADR-005).
+- **C-05** Constant balance reads vs consistency and cost: open.
+- **C-06** 99.95% vs a team of 6 and cost: open.
+- **C-07** Withdrawals vs corrections: resolved by D-06 (negative balance as debt); A-02, A-05.

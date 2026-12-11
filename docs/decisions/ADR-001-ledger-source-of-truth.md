@@ -21,7 +21,7 @@ Option 1. Every money movement is a ledger transaction with two or more postings
   - **Win:** the stake returns from `user:pending_stakes` to `user:available`, and the winnings (payout minus stake) move from `house:payouts` to `user:available`.
   - **Loss:** the stake moves from `user:pending_stakes` to `house:revenue`.
   - **Void:** the stake returns from `user:pending_stakes` to `user:available`.
-- **Currency is part of the balance key** (A-09, decided 2026-12-10): one balance item per user and currency (`balance#<currency>`), because a second currency is expected within 12 months and changing the key now is cheap while migrating it later with live data is not. Placement and settlement validate that the bet's currency matches an existing account, and the zero-sum rule holds per currency.
+- **Currency is part of the balance key** (A-09, decided 2026-12-10): one balance item per user and currency (`balance#<currency>`), because a second currency is expected within 12 months and changing the key later means migrating live data. Placement and settlement validate that the bet's currency matches an existing account, and the zero-sum rule holds per currency.
 - **House accounts are insert-only.** House postings are appended without a running balance, and their balance is computed separately, so house accounts are never a write hot spot.
 - **Amounts** are integer minor units (`int64`, centavos) with the currency on every posting and balance item. Odds are decimal. Floats are never used. Payout rounding is an assumption (round down to the centavo).
 
@@ -30,11 +30,6 @@ Option 1. Every money movement is a ledger transaction with two or more postings
 - Write amplification. In DynamoDB (ADR-002) a placement writes 3 items in one transaction: the ledger transaction with its postings embedded, the balance item, and the bet. That is 6 write units per placement plus 1 for the market GSI, 7 in total, about 84k write units/s at the 12k/s burst (see `docs/data-and-events.md`), against fewer for option 2.
 - Storage grows with postings. Retention and archiving are sized in `docs/operations.md`.
 - The team must keep the projected balance and the postings consistent. A reconciliation job compares them.
-
-## Why not the others
-
-- **Option 2** cannot prove that money was neither created nor destroyed, because the counterparty is implicit. A bug that changes a balance without a journal row goes undetected.
-- **Option 3** needs snapshots, projections and 5 years of event schema evolution. That is too much machinery for a team of 6, and option 1 already gives the audit trail.
 
 ## What would make us change our mind
 

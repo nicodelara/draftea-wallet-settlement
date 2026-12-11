@@ -18,6 +18,7 @@ The Go module lives in `src/` (`go.mod` there). The layout follows `docs/archite
 | [`guardrails.md`](guardrails.md) | Rules for every task, each with its reason and ADR |
 | [`tasks/01-place-bet.md`](tasks/01-place-bet.md) | Atomic placement, odds rule, idempotency, currency check, and the DynamoDB Local test harness |
 | [`tasks/02-settle-bet.md`](tasks/02-settle-bet.md) | Settlement of one bet under the version guard, re-settlement, clawback |
+| [`events/README.md`](events/README.md) | Public event types; placeholder for their JSON Schemas |
 
 ## Not specified yet
 
@@ -25,7 +26,7 @@ One line each; none is needed by the slice.
 
 - Settlement coordinator and fan-out (GSI shard reads, SQS batches, DLQ, `settled` at 0 open bets): ADR-005.
 - Late-bet consumer (settles bets committed on an already resolved market): ADR-005.
-- Event translator (CDC to versioned public events) and JSON Schemas in `specs/events/`: ADR-003, `docs/data-and-events.md`.
+- Event translator (CDC to versioned public events): ADR-003, `docs/data-and-events.md`. JSON Schemas: event list and conventions in [`events/README.md`](events/README.md), files not written yet.
 - Odds cache (feed subscription, per-node in-memory quotes): ADR-004. The slice only defines the acceptance rule and a `QuoteSource` interface.
 - Placement rejection records (`rej#<client_key>`, 24-hour TTL): ADR-003. The slice does not write them.
 - Wallet service (deposits, withdrawals) and results ingester: ADR-001, ADR-003, ADR-006. The slice only seeds accounts for tests.

@@ -25,6 +25,17 @@
 
 Transaction IDs: `place#<user>#<client_key>`, `deposit#<provider_id>`, `settle#<bet>#<version>`, `reverse#<bet>#<version>`, plus withdrawal IDs derived the same way. House accounts (`house:revenue`, `house:payouts`) exist only as postings inside ledger transactions, so there is no hot house item (ADR-001).
 
+### Idempotency rules
+
+Each ID is written with `attribute_not_exists` in the same transaction that moves the money (ADR-003).
+
+| Input | Transaction ID | Extra rule |
+|---|---|---|
+| Placement | `place#<user_id>#<client_key>` | Key is mandatory. A request hash is stored, and the same key with another payload returns an error. Rejections are stored with a 24-hour TTL, so the same key always gets the same answer and a retry never ends up accepted at different odds. |
+| Deposit | `deposit#<provider_confirmation_id>` | The same provider ID with another amount is not credited and raises an alert. Chargebacks are compensating entries. |
+| Result | `result#<market_id>#<version>` | The same version with different content raises an alert and is never silently discarded. |
+| Settlement | `settle#<bet_id>#<result_version>` | In the same transaction the bet item is updated under a version condition: a first settlement requires the bet's `effective_version` to be absent, and a re-settlement requires it to equal the previous version, which must be lower (ADR-006). This is a second, independent guard against double payment, and it also allows a correction to re-settle the bet. A re-settlement adds `reverse#<bet_id>#<previous_version>`. |
+
 ### Market GSI (`by_market`)
 
 - `gsi_pk = market#<id>#<shard>`, with the shard derived from a hash of the bet ID; sort key `bet#<id>`.
@@ -120,7 +131,7 @@ Placement rejections are not published. They are idempotency records, not money 
 }
 ```
 
-- Schemas live as JSON Schema files in `specs/events/`, and CI checks every change for backward compatibility.
+- Schemas will live as JSON Schema files in [`specs/events/`](../specs/events/README.md), and CI checks every change for backward compatibility.
 - **Within a major version only optional fields are added.** Consumers ignore unknown fields.
 - **A breaking change is a new major version** (`bet.settled` v2) published in parallel with v1 during a deprecation window agreed with the consuming teams. Then v1 is retired.
 - **Events are never edited.** Corrections are new events (ADR-006), and the archive keeps every version for 5 years.

@@ -30,14 +30,6 @@ An external odds service is the source of truth for prices, which change many ti
 - During a slow or failed odds feed, affected markets reject bets. Whether those rejections count against the 99.95% SLO is defined in `docs/operations.md`.
 - Fractional odds (for example 5/6) are rounded when ingested.
 
-## Why not the others
-
-- **Rejecting on any change** would reject many in-play bets while prices move several times per second, and the retries would add load during bursts.
-- **A tolerance band** is a business and risk rule we should not invent.
-- **Fail open** invites past-posting exactly when the feed misbehaves.
-- **A synchronous call** puts the odds service's latency and availability inside our p99 and our 99.95% (conflict C-02).
-- **A decimal library or rationals** add a dependency or complexity without a benefit at this precision. Throughput is not the deciding factor at 12k/s.
-
 ## What would make us change our mind
 
 Draftea requires an in-play bet delay, or the odds provider publishes fractional odds, or odds with more than 4 decimals, as its canonical format.
