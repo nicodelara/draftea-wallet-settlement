@@ -2,8 +2,9 @@
 
 Exported: 2026-12-10 (America/Buenos_Aires). Conversation language: Spanish. Deliverables: English.
 
-Scope: this design-partner chat from the start of the take-home through the completion of the PL/ST acceptance-criteria rename (commit 24dd697). Messages that only ask to export or review this transcript are omitted so the file ends at that design milestone.
-Redactions: none in this export (GitHub username and local paths kept so repository links resolve). No messages rewritten or summarized. Where messages mention the marker `[redacted: personal context]` as a planned convention, that is the original wording, not a cut.
+Scope: this design-partner chat from the start of the take-home through commit `7bc2d57` (assumptions ≤500, region-failure note, principal event JSON Schemas).
+Omitted stretch: Nicolás's message asking to export the transcript for review ("cuando termines lo de los ids…") and the replies that only executed that export and the first compliance measurement, through the delivery of the uncommitted export. Design decisions after that stretch are included.
+Redactions: none (GitHub username and local paths kept so repository links resolve). No messages rewritten or summarized.
 Stripped by construction: tool calls, model reasoning, background wakes, and injected system blocks on user turns.
 
 ---
@@ -1353,5 +1354,175 @@ Encontré tres problemas para alguien que llega sin contexto:
 **Draftea Challenge:** El renombre está pusheado en `24dd697`. Los criterios de la spec ahora son `PL-1..PL-10` y `ST-1..ST-13`, los pendientes P-01 a P-18 quedaron como estaban, y las secciones del enunciado dicen "brief §5.1" y así. El README tiene una leyenda de prefijos con el archivo de cada uno, y una línea que aclara los nombres viejos que usa el transcript. Revisé además todos los prefijos: cada ID está definido y no queda ninguno suelto. Las decisiones G-1 a G-3 y S-1 y S-2 nunca llegaron al repo, así que no hubo choque. En los tests solo cambiaron comentarios, y en tu Mac pasan vet, los unitarios y los de integración.
 
 Para que entrara la leyenda, el README perdió dos cosas que yo devolvería: "on-call", que es parte de tu criterio de 6 personas, y "`int64` centavos", que es lo primero que te van a preguntar sobre la plata. Si me decís que sí, las vuelvo a poner y recorto otra cosa. Y cuando quieras, seguimos con el ensayo: la primera pregunta, la de DynamoDB contra Postgres, sigue en pie.
+
+---
+
+---
+
+*Thursday, Dec 10, 2026, 11:07 PM (UTC-3)*
+
+**Nicolás:** b, un solo transcript con la línea en notes, ya está. recortes: assumptions B y adrs A+B. cerrá también los huecos contra el enunciado pero corto, sin diseño nuevo: 3 riesgos y what next en el readme, un costo mensual con supuestos explícitos, qué rompe a 10x, failure modes y rollout en operations, y arreglá el link a specs/events. pasame el conteo final de páginas. del export: restaurá nicodelara en rutas y links, no es dato personal y los links tienen que abrir. cortalo justo antes de mi mensaje pidiendo el export, y que el header diga ese alcance. después lo commiteás en ai/transcripts y me avisás
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Perfecto: assumptions B, ADRs A+B, huecos cortos del enunciado, y el transcript con `nicodelara` restaurado cortado antes de tu pedido de export. Arranco por los docs y el conteo final.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Ya tengo el punto de corte (tu mensaje pidiendo el export) y los huecos del enunciado. Ahora aplico los recortes en los docs y rearmo el transcript.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Estoy aplicando los recortes en los docs y rearmando el transcript con el alcance que pediste. Te paso el conteo final y el commit cuando termine.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** El transcript ya está en `ai/transcripts` (commit `a02e67f`, pusheado): `nicodelara` restaurado, cortado justo antes de tu pedido de export, header con ese alcance. Copia igual en `~/Downloads/Draftea`.
+
+Sigo con los recortes de docs y el conteo final de páginas.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Te aviso en cuanto tengan el conteo final.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Los ADRs y assumptions ya están recortados; ahora está cerrando operations (costo, 10x, failure modes, rollout) y el README, y después hace el conteo final.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Los recortes y los huecos del enunciado están en `7104cef`, pusheado arriba del transcript (`a02e67f`). Conteo final a ~500 palabras por página (entre paréntesis, sin contar los `|` de las tablas):
+
+| Doc | Antes | Después | Págs. | Límite |
+|---|---|---|---|---|
+| README | 464 | 516 (503) | 1.03 | 1 |
+| assumptions | 644 | 529 (441) | 1.06 | 1 |
+| architecture | 884 | 884 | 1.77 | 6 |
+| data-and-events | 1738 | 1928 (1692) | 3.86 | 5 |
+| operations | 1215 | 1531 (1352) | 3.06 | 3 |
+| ADR-001 | 579 | 507 (496) | 1.01 | 1 |
+| ADR-002 | 640 | 512 (479) | 1.02 | 1 |
+| ADR-003 | 1130 | 590 (565) | 1.18 | 1 |
+| ADR-004 | 552 | 454 (431) | 0.91 | 1 |
+| ADR-005 | 913 | 596 (573) | 1.19 | 1 |
+| ADR-006 | 1192 | 566 (541) | 1.13 | 1 |
+
+Qué se agregó, todo de cosas ya decididas:
+- **README:** 3 riesgos (costo y contención de DynamoDB, escalado de Lambda sin verificar, política de clawback abierta) y un "What next".
+- **operations:** failure modes, rollout, qué rompe a 10x y un costo mensual de ejemplo. El ejemplo supone V=100 apuestas/s, marcado como ilustrativo (no es el volumen de Draftea), en us-east-1 con el precio publicado por AWS: da unos USD 2.700/mes solo en requests de DynamoDB. Revisé la cuenta: 14 × 263M × 0,625/M ≈ 2.301 de escrituras, más 329 y 66 de lecturas. El resto de los servicios queda como "cotizar al estimar".
+- **specs/events/README.md:** nuevo, lista los 12 eventos, así que el link ya abre.
+
+La tabla de idempotencia de ADR-003 pasó tal cual a `data-and-events`.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** ADR-003, ADR-005 y ADR-006 todavía pasan la página por 66 a 96 palabras. README, assumptions, ADR-001, ADR-002 y operations quedan apenas por encima, pero no sabemos cómo cuentan la página. Opciones:
+- **A:** ajustar más Context y Decision en esos docs, sin sacar secciones, hasta que todos queden en ≤500. Lo detallado ya está linkeado a data-and-events y specs.
+- **B:** dejarlos como están (~1,2 páginas) y apostar a que una página con tablas entra. Es el riesgo de que dejen de leer justo en "What would make us change our mind".
+- **C:** recortar "Options considered" o "What we give up". No lo recomiendo, porque el enunciado pide esas secciones en cada ADR.
+- **Recomiendo A (80%).**
+
+Otra cosa que encontré: en assumptions, C-02 y C-03 dicen "open (resolved by D-04)", copiado así del log, y eso se contradice solo. C-05 y C-06 dicen "open", aunque A-08 (lecturas eventualmente consistentes) y O-1/O-2 (cómputo y SLO) ya los resuelven. Te propongo marcarlos como resueltos con su referencia, en el log y en assumptions. ¿Lo hago junto con A?
+
+---
+
+*Thursday, Dec 10, 2026, 11:19 PM (UTC-3)*
+
+**Nicolás:** sí a A y sí a marcar c-02, c-03, c-05 y c-06 como resueltos con su referencia, en log y assumptions. una cosa más: el costo con V=100 apuestas/s no me sirve, en la defensa me van a preguntar cuánto cuesta a la escala del enunciado. recalculalo con las cifras del enunciado (ráfaga, promedio diario y lecturas), con supuestos explícitos y precio publicado de aws, y dejá claro qué es pico y qué es mensual. no inventes volúmenes que no estén en el enunciado. pasame el conteo final y el commit
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Dale: A, los cuatro conflictos marcados como resueltos, y recalculo el costo con las cifras del enunciado. Primero me fijo qué volúmenes da de verdad el enunciado.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Estoy aplicando A, marcando los conflictos y reescribiendo el costo con quiet 200/s, peak 4.000/s y la ráfaga de 12.000/s. Te paso el conteo y el commit cuando cierre.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** ADR-005 ya está en 500 palabras; sigue afinando ADR-006 y después el costo con las cifras del enunciado.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Listo en `aa5df42` (pusheado). C-02, C-03, C-05 y C-06 quedaron como resueltos en assumptions y en el decision log. Los ADRs y el README están en ≤500; operations en 1494.
+
+**Costo (solo cifras del enunciado + precio AWS us-east-1 Standard on-demand, leído 2026-12-10: $0.625/M WRU, $0.125/M RRU):**
+
+- **Pico (capacidad, no factura mensual):** sustained 4.000/s → 56k WRU/s con settlement al mismo ritmo; ráfaga 12.000/s → 84k WRU/s; ráfaga + liquidar 500k ≈ 140k WRU/s. Una ráfaga de 60 s ≈ USD 7,40 de requests; no hay $ mensual de ráfagas porque el enunciado no da cuántos goles hay.
+- **Mensual (supuesto explícito: el promedio continuo = quiet weekday 200/s; el mix real quiet/peak no está en el enunciado):** ~USD **5.390**/mes en requests de DynamoDB (escrituras ~4.600 + lecturas de saldo ~660 + `user_seq` ~130) sobre 526M apuestas. Verifiqué la cuenta.
+- **Techo (si todo el mes fuera peak sustained 4.000/s):** ~USD **107.800**/mes. No es un forecast.
+
+**Conteo final (`wc -w`, ~500/página):**
+
+| Doc | Páginas | Límite |
+|---|---|---|
+| README | 499 → 1.00 | 1 |
+| assumptions | 541 → 1.08 (461 sin pipes de tabla) | 1 |
+| architecture | 884 → 1.77 | 6 |
+| data-and-events | 1928 → 3.86 | 5 |
+| operations | 1494 → 2.99 | 3 |
+| ADR-001..006 | 496, 497, 500, 454, 500, 499 | 1 c/u |
+
+Assumptions es el único que pasa el 500 crudo por los `|` de la tabla; en prosa queda bajo. Si querés que lo baje sí o sí del `wc`, lo corto en el próximo paso. El transcript sigue en `a02e67f`.
+
+---
+
+*Thursday, Dec 10, 2026, 11:33 PM (UTC-3)*
+
+**Nicolás:** bien el costo. bajá assumptions a ≤500 por wc igual. después los dos huecos: 1) caída de región: un párrafo corto en operations con qué pasa si se cae la región (rto/rpo, qué se pierde y qué no) y por qué no vamos multi-región ahora, sin diseño nuevo, cuidando que operations no pase las 3 páginas. 2) los json schema de eventos: architecture dice que están y specs/events es un placeholder. escribí el envelope y los esquemas de los eventos principales (bet placed, bet settled y los de wallet), y que el readme de events liste el resto, coherente entre architecture, data-and-events y specs. al final actualizá el transcript en ai/transcripts para que llegue hasta el último cambio, salteando solo el tramo del pedido de export. pasame commit y conteo
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Dale: assumptions a ≤500, párrafo de caída de región, schemas de eventos, y transcript hasta el último cambio salteando solo el pedido de export.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Arranco assumptions, el párrafo de región y los schemas; el transcript lo extiendo cuando eso esté commiteado.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Assumptions y operations ya están tocados; los JSON Schema principales validan. Ahora alinea los cross-refs y commitea.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Assumptions quedó en 494, operations en 1495 con el párrafo de región, y los schemas principales están en `7bc2d57`. Ahora extiendo el transcript.
+
+---
+
+*(timestamp not captured)*
+
+**Draftea Challenge:** Assumptions, region failure y los schemas principales quedaron en `7bc2d57`. El transcript se actualiza en este paso para llegar hasta ese cambio, salteando solo el tramo del pedido de export.
 
 ---
