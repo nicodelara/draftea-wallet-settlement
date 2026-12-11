@@ -2,7 +2,7 @@
 
 Exported: 2026-12-10 (America/Buenos_Aires). Conversation language: Spanish. Deliverables: English.
 
-Scope: this design-partner chat from the start of the take-home through the request that produced commit `ce3bb14` (SLO measurement, 500k settlement time at 8k/s, balance rebuild; README trimmed to 5 decisions in `3dbab11`).
+Scope: this design-partner chat from the start of the take-home through the request that produced commit `45d26bd` (identical duplicate result, what breaks first at 10x, CI check marked not built).
 Omitted stretch: Nicolás's message asking to export the transcript for review ("cuando termines lo de los ids…") and the replies that only executed that export and the first compliance measurement, through the delivery of the uncommitted export. Design decisions after that stretch are included.
 Redactions: none (GitHub username and local paths kept so repository links resolve). No messages rewritten or summarized.
 Timestamps: every message carries its recorded send time (America/Buenos_Aires, minute precision).
@@ -1752,5 +1752,42 @@ No había otros ADR para fundir: los cinco que quedan son decisiones distintas. 
 *Friday, Dec 11, 2026, 1:08 AM (UTC-3)*
 
 **Draftea Challenge:** Ya están leídos los docs, los schemas y los números existentes. Ahora estoy editando operations y architecture. Después vienen el conteo, los tests y el commit, y al final extiendo el transcript.
+
+---
+
+*Friday, Dec 11, 2026, 1:10 AM (UTC-3)*
+
+**Draftea Challenge:** Los dos cambios están en `ce3bb14` y el transcript llega hasta ahí en `2a1aab1`, con `3dbab11` incluido. Todo está pusheado.
+
+**SLOs en operations:** agregué una columna que dice cómo se mide cada uno.
+- **Latencia p99:** sale de `TargetResponseTime` del ALB.
+- **Disponibilidad:** es 1 menos fallidas sobre `RequestCount`. Cuentan como fallidas los 5XX del target y del ELB, más las respuestas de más de 400 ms y los rechazos por odds viejas, que salen de las métricas de la app.
+- **Settlement:** se cruzan los eventos por `market_id` + `result_version`, y cada tiempo se cuenta desde el `occurred_at` de `market.result_received`.
+
+**Un cambio respecto de lo que pediste:** `market.settled` solo sirve para el 100%, porque se emite cuando el market llega a 0 apuestas abiertas. Para el 95% usé el `bet.settled` que completa el 95% de las apuestas del market. Además, `market.settled` no trae la hora del resultado, y por eso se cruza con `market.result_received`. Todo sale de eventos que ya existen, así que no agrega diseño. Te recomiendo dejarlo así; la alternativa es sumar un evento de "95% alcanzado", y eso sí es diseño nuevo.
+
+**Tiempo para 500k a 8k/s,** en architecture debajo de la secuencia:
+$$475{,}000 / 8{,}000 \approx 59.4\text{ s (95\%)} \qquad 500{,}000 / 8{,}000 = 62.5\text{ s (100\%)}$$
+El 95% queda al límite: sobran ~0.6 s para el arranque, que es lo que tarda el coordinador en leer los shards del índice y encolar, más el scale-up de Lambda. El repo no tiene un número para eso, así que el texto lo dice y lo deja para el load test. El 100% entra con margen en los 5 minutos. Con el freno de ADR-005, el último 5% va a 4,000/s y suma 6.25 s.
+
+**Reconstruir un saldo:** hay una sección nueva, "Source of truth and rebuilding a balance". Se suman los postings de `user:available` y `user:pending_stakes` de los `tx#` del usuario en esa moneda. Esa suma se compara con `balance#<currency>`, y se chequea que `user_seq` no tenga huecos. Para la historia que ya salió de la tabla, la misma suma se rehace desde S3, con el archivo GZIP de Firehose más los exports, usando Athena. Un saldo en un momento pasado es esa misma suma cortada en ese punto, ordenada por `user_seq`.
+
+**Conteo (`wc -w`):** README 500, assumptions 494, architecture 1936, data-and-events 2490, operations **1499** de 1500, ADRs 496/497/499/454/500/499, notes 500. Para meter la columna en operations recorté solo redacción, sin sacar ninguna decisión.
+
+**Tests:** `go vet` da limpio. Con `-race` pasan los 10 unitarios y los 31 de integración, sin fallas ni skips.
+
+**Schemas:** las 13 compilan con ajv en modo strict y los 14 ejemplos validan.
+
+---
+
+*Friday, Dec 11, 2026, 1:31 AM (UTC-3)*
+
+**Nicolás:** última pasada contra el enunciado, tres cosas chicas sin diseño nuevo. 1) q4: en data-and-events, fila de result, agregá el caso duplicado idéntico (misma versión y mismo contenido = no-op porque falla el attribute_not_exists). 2) q7: en operations, "what breaks at 10x", abrí con una línea que diga qué rompe primero (cuota de escritura de dynamo / warm throughput) y qué hacemos (subir cuotas y warm throughput antes, y a ~2000 apuestas/s promedio revisar adr-002). recortá en otro lado para no pasar 1500. 3) en data-and-events y specs/events/README dice que ci chequea compatibilidad pero no hay ci, cambialo a que es lo que haría ci (no construido). al final conteo, tests y transcript extendido
+
+---
+
+*Friday, Dec 11, 2026, 1:32 AM (UTC-3)*
+
+**Draftea Challenge:** Dale: hago las tres. Sumo el duplicado idéntico como no-op, abro la sección de 10x con qué rompe primero y qué hacemos, y aclaro que el chequeo de CI no está construido. Después te paso el conteo, los tests y el transcript.
 
 ---
