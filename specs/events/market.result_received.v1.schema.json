@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "market.result_received.v1.schema.json",
+  "title": "market.result_received",
+  "description": "A results provider version was stored for a market (source: result#<version> item, insert-only per version). Ordered per market by result_version; the provider may skip versions. Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "market.result_received"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "partition": {
+      "type": "string",
+      "pattern": "^market#.+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "market_id",
+        "result_version",
+        "outcomes"
+      ],
+      "properties": {
+        "market_id": {
+          "type": "string"
+        },
+        "result_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "outcomes": {
+          "type": "object",
+          "minProperties": 1,
+          "description": "Outcome per selection, keyed by selection.",
+          "additionalProperties": {
+            "enum": [
+              "won",
+              "lost",
+              "void"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "result#m_7#3",
+      "event_type": "market.result_received",
+      "schema_version": "1.0",
+      "partition": "market#m_7",
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {
+        "market_id": "m_7",
+        "result_version": 3,
+        "outcomes": {
+          "home": "won",
+          "draw": "lost",
+          "away": "lost"
+        }
+      }
+    }
+  ]
+}

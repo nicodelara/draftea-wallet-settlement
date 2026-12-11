@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "market.result_corrected.v1.schema.json",
+  "title": "market.result_corrected",
+  "description": "A result version above an earlier one replaced it as the market's result (highest version wins, ADR-006). Bets whose outcome changed are announced by bet.settlement_corrected. Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "market.result_corrected"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "partition": {
+      "type": "string",
+      "pattern": "^market#.+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "market_id",
+        "previous_version",
+        "result_version",
+        "affected_bets"
+      ],
+      "properties": {
+        "market_id": {
+          "type": "string"
+        },
+        "previous_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "result_version": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "New result version; always above previous_version."
+        },
+        "affected_bets": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of bets whose outcome changed and are re-settled."
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "result#m_7#3",
+      "event_type": "market.result_corrected",
+      "schema_version": "1.0",
+      "partition": "market#m_7",
+      "occurred_at": "2026-12-10T03:15:00Z",
+      "payload": {
+        "market_id": "m_7",
+        "previous_version": 2,
+        "result_version": 3,
+        "affected_bets": 41250
+      }
+    }
+  ]
+}

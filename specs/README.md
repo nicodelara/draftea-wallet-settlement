@@ -18,15 +18,15 @@ The Go module lives in `src/` (`go.mod` there). The layout follows `docs/archite
 | [`guardrails.md`](guardrails.md) | Rules for every task, each with its reason and ADR |
 | [`tasks/01-place-bet.md`](tasks/01-place-bet.md) | Atomic placement, odds rule, idempotency, currency check, and the DynamoDB Local test harness |
 | [`tasks/02-settle-bet.md`](tasks/02-settle-bet.md) | Settlement of one bet under the version guard, re-settlement, clawback |
-| [`events/README.md`](events/README.md) | Public event list, the JSON Schema envelope and the schemas of the bet and wallet events |
+| [`events/README.md`](events/README.md) | Public event list, the JSON Schema envelope and one schema per event |
 
 ## Not specified yet
 
-One line each; none is needed by the slice.
+One line each; none is needed by the slice. Why they are not built: [`docs/architecture.md`](../docs/architecture.md#what-we-chose-not-to-build-or-solve).
 
 - Settlement coordinator and fan-out (GSI shard reads, SQS batches, DLQ, `settled` at 0 open bets): ADR-005.
 - Late-bet consumer (settles bets committed on an already resolved market): ADR-005.
-- Event translator (CDC to versioned public events): ADR-003, `docs/data-and-events.md`. JSON Schemas: envelope and principal money events written in [`events/`](events/README.md); the correction and market event schemas are listed there until written.
+- Event translator (CDC to versioned public events): ADR-003, `docs/data-and-events.md`. JSON Schemas for every public event are in [`events/`](events/README.md).
 - Odds cache (feed subscription, per-node in-memory quotes): ADR-004. The slice only defines the acceptance rule and a `QuoteSource` interface.
 - Placement rejection records (`rej#<client_key>`, 24-hour TTL): ADR-003. The slice does not write them.
 - Wallet service (deposits, withdrawals) and results ingester: ADR-001, ADR-003, ADR-006. The slice only seeds accounts for tests.

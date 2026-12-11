@@ -2,11 +2,11 @@
 
 JSON Schema (draft 2020-12) for the public events, one file per event type and major version. CI checks every change for backward compatibility.
 
-**Written:** the envelope and the principal money events (bets and wallet), validated against their examples. **Catalog only, schema not written yet:** the correction event and the three market events; their fields are in the catalog of [`docs/data-and-events.md`](../../docs/data-and-events.md#catalog). Guarantees (P-10: transport, partitioning, ordering, dedupe) and evolution rules are in [`docs/data-and-events.md`](../../docs/data-and-events.md#events).
+**Written:** the envelope and one schema for every event in the catalog of [`docs/data-and-events.md`](../../docs/data-and-events.md#catalog), each validated against its examples. Guarantees (P-10: transport, partitioning, ordering, dedupe) and evolution rules are in [`docs/data-and-events.md`](../../docs/data-and-events.md#events).
 
 ## Conventions
 
-- [`envelope.schema.json`](envelope.schema.json) is shared by every event. `currency` and `seq` are required on user events (their own schema requires them) and omitted on market events.
+- [`envelope.schema.json`](envelope.schema.json) is shared by every event. `currency` and `seq` are required on user events (their own schema requires them) and omitted on market events, whose schemas require a `market#` partition.
 - Money is an `int64` in centavos, never a float. Odds are an `int64` scaled by 10^4 (ADR-004). `currency` and `seq` live in the envelope, not in the payload.
 - Within a major version only optional fields are added, and consumers ignore unknown fields, so payloads allow additional properties.
 
@@ -21,8 +21,8 @@ JSON Schema (draft 2020-12) for the public events, one file per event type and m
 | `withdrawal.released` | user | [`withdrawal.released.v1.schema.json`](withdrawal.released.v1.schema.json) |
 | `bet.placed` | user | [`bet.placed.v1.schema.json`](bet.placed.v1.schema.json) |
 | `bet.settled` | user | [`bet.settled.v1.schema.json`](bet.settled.v1.schema.json) |
-| `bet.settlement_corrected` | user | catalog only, schema not written yet |
+| `bet.settlement_corrected` | user | [`bet.settlement_corrected.v1.schema.json`](bet.settlement_corrected.v1.schema.json) |
 | `balance.went_negative` | user | [`balance.went_negative.v1.schema.json`](balance.went_negative.v1.schema.json) |
-| `market.result_received` | market | catalog only, schema not written yet |
-| `market.result_corrected` | market | catalog only, schema not written yet |
-| `market.settled` | market | catalog only, schema not written yet |
+| `market.result_received` | market | [`market.result_received.v1.schema.json`](market.result_received.v1.schema.json) |
+| `market.result_corrected` | market | [`market.result_corrected.v1.schema.json`](market.result_corrected.v1.schema.json) |
+| `market.settled` | market | [`market.settled.v1.schema.json`](market.settled.v1.schema.json) |

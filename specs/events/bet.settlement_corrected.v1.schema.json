@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bet.settlement_corrected.v1.schema.json",
+  "title": "bet.settlement_corrected",
+  "description": "A settled bet was re-settled after a result correction: reversal of the previous settlement plus a new settlement in one transaction, only when the outcome changed (source: ledger settle# transaction with supersedes_tx; ADR-006). bet.settled is never edited. Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "$ref": "envelope.schema.json#/$defs/user_event"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "bet.settlement_corrected"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "bet_id",
+        "market_id",
+        "previous_outcome",
+        "outcome",
+        "previous_payout",
+        "payout",
+        "previous_version",
+        "result_version",
+        "reversal_tx",
+        "settlement_tx"
+      ],
+      "properties": {
+        "bet_id": {
+          "type": "string"
+        },
+        "market_id": {
+          "type": "string"
+        },
+        "previous_outcome": {
+          "enum": [
+            "won",
+            "lost",
+            "void"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "won",
+            "lost",
+            "void"
+          ]
+        },
+        "previous_payout": {
+          "$ref": "envelope.schema.json#/$defs/centavos_nonneg",
+          "description": "Payout of the superseded settlement, reversed by reversal_tx."
+        },
+        "payout": {
+          "$ref": "envelope.schema.json#/$defs/centavos_nonneg",
+          "description": "Payout of the new settlement, rounded down to the centavo (A-13). 0 when lost."
+        },
+        "previous_version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Result version of the superseded settlement (the bet's previous effective_version)."
+        },
+        "result_version": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "Result version now in effect; always above previous_version."
+        },
+        "reversal_tx": {
+          "type": "string",
+          "description": "Ledger transaction ID of the reversal, reverse#<bet>#<previous_version>."
+        },
+        "settlement_tx": {
+          "type": "string",
+          "description": "Ledger transaction ID of the new settlement, settle#<bet>#<result_version>; equals event_id."
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "settle#b_123#3",
+      "event_type": "bet.settlement_corrected",
+      "schema_version": "1.0",
+      "partition": "user#u_42",
+      "currency": "MXN",
+      "seq": 1191,
+      "occurred_at": "2026-12-10T03:20:00Z",
+      "payload": {
+        "bet_id": "b_123",
+        "market_id": "m_7",
+        "previous_outcome": "won",
+        "outcome": "lost",
+        "previous_payout": 18333,
+        "payout": 0,
+        "previous_version": 2,
+        "result_version": 3,
+        "reversal_tx": "reverse#b_123#2",
+        "settlement_tx": "settle#b_123#3"
+      }
+    }
+  ]
+}

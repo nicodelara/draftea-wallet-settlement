@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "market.settled.v1.schema.json",
+  "title": "market.settled",
+  "description": "The market reached 0 open bets after the second GSI pass and its state moved to settled (source: market state item; ADR-005). Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "market.settled"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "partition": {
+      "type": "string",
+      "pattern": "^market#.+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "market_id",
+        "result_version",
+        "settled_bets"
+      ],
+      "properties": {
+        "market_id": {
+          "type": "string"
+        },
+        "result_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "settled_bets": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of bets settled for this market."
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "result#m_7#3",
+      "event_type": "market.settled",
+      "schema_version": "1.0",
+      "partition": "market#m_7",
+      "occurred_at": "2026-12-10T03:01:10Z",
+      "payload": {
+        "market_id": "m_7",
+        "result_version": 3,
+        "settled_bets": 500000
+      }
+    }
+  ]
+}
