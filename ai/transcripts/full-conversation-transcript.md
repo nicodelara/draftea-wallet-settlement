@@ -2,7 +2,7 @@
 
 Exported: 2026-12-10 (America/Buenos_Aires). Conversation language: Spanish. Deliverables: English.
 
-Scope: this design-partner chat from the start of the take-home through the request that produced commits `3052ce9` and `7fc4061` (remaining event schemas, patterns and not-built sections, per-service monthly cost).
+Scope: this design-partner chat from the start of the take-home through the request that produced commit `a887eea` (market event ids include the type, `affected_bets` removed, GZIP archive).
 Omitted stretch: Nicolás's message asking to export the transcript for review ("cuando termines lo de los ids…") and the replies that only executed that export and the first compliance measurement, through the delivery of the uncommitted export. Design decisions after that stretch are included.
 Redactions: none (GitHub username and local paths kept so repository links resolve). No messages rewritten or summarized.
 Timestamps: every message carries its recorded send time (America/Buenos_Aires, minute precision).
@@ -1619,5 +1619,72 @@ No hay links rotos ni TODOs, y no aparece ningún dato sensible en los archivos.
 *Friday, Dec 11, 2026, 12:04 AM (UTC-3)*
 
 **Draftea Challenge:** Ya leí los docs y el enunciado, y estoy bajando los precios publicados de AWS para cada renglón del costo. Después vienen las dos secciones de architecture, los 4 schemas y los recortes en operations.
+
+---
+
+*Friday, Dec 11, 2026, 12:15 AM (UTC-3)*
+
+**Draftea Challenge:** Listo y pusheado: `3052ce9` tiene los 4 schemas, `7fc4061` las secciones de architecture y el costo por servicio, y `3e9dc31` el transcript, que ahora llega hasta este pedido.
+
+**Costo mensual a 200/s** (us-east-1, precios de la Price List API de AWS leídos el 2026-12-11; "A" marca un supuesto):
+
+| Servicio | USD/mes | Cuenta |
+|---|---|---|
+| DynamoDB requests | 5,390 | 526M × (14×0.625 + 12×0.125)/1M |
+| Storage + PITR + export | 1,000 | A: ≤1 KB por ítem, 30 días hot. 1,605 GB×0.25 + 1,505×0.20 + 3,010×0.10 |
+| Kinesis (CDC + 2 streams) | 2,290 | 6 cambios/apuesta × 526M × $0.10/M = 316, + stream CDC 1,593, + public-events 380 |
+| Lambda | 350 | A: 1 GB. 19.7M GB-s × 0.0000166667 + 99.9M req × 0.20/M |
+| SQS | 7 | 16.4M req × 0.40/M |
+| Fargate + ALB | 620 | A: 6 tasks de 2 vCPU/4 GB = 432, + ALB 28.8 LCU = 185 |
+| CloudWatch | 560 | A: 1 KB de log por operación. 1,003 GB × (0.50+0.03) + métricas y alarmas |
+| Firehose + S3 | 2,010 | Firehose 15,049 GB × 0.029 = 436, + S3 al mes 12 sin comprimir 1,574 |
+| **Total** | **~12,000** | ±30% da 8,500 a 16,000 |
+
+Sale unos **USD 23 por millón de apuestas**. El renglón que más pesa es DynamoDB requests (44%), después Kinesis (19%) y después el archivo (16%). Las cuentas de cada renglón quedaron en data-and-events, en "Cost math". La pasada me corrigió un número mío: operations contaba 14 unidades de CDC por apuesta, y según la documentación de AWS son 6. Lo anoté en `ai/notes.md`. Ojo con el archivo en S3: sin comprimir crece unos USD 130 por mes, y a los 5 años llegaría a ~USD 7,900/mes él solo. Lo dejé escrito como riesgo, sin decidir la compresión.
+
+**Architecture** tiene ahora "Patterns", con 11 patrones usados y los descartados, cada uno con su ADR y el motivo, y "What we chose not to build or solve", que junta lo que antes estaba repartido; README, specs y data-and-events apuntan ahí. En "Code organization" corregí una afirmación falsa: decía que los tests corren contra un store en memoria, y ese store no existe.
+
+**Conteo (`wc -w`):** README 498, assumptions 494, architecture 1639, data-and-events 2476, operations 1471, ADRs 496/497/499/454/500/499, notes 500. Todo dentro de los límites, aunque data-and-events quedó muy cerca del suyo.
+
+**Tests:** `go vet` limpio. Con `-race` pasan los unitarios y los 31 de integración, sin skips. Los 14 ejemplos de schema validan con ajv en modo strict, y los 7 casos inválidos que armé los rechaza.
+
+---
+
+*Friday, Dec 11, 2026, 12:15 AM (UTC-3)*
+
+**Draftea Challenge:** Escribir los schemas destapó dos huecos del diseño que ya teníamos. No los toqué porque arreglarlos es diseño nuevo:
+- **`event_id` repetido en los eventos de market:** la regla del envelope arma el id de los eventos de market como `result#<market>#<version>`. Con eso, `result_received`, `result_corrected` y `settled` de una misma versión comparten id, y un consumer que deduplica por `event_id` se queda con uno y tira los otros dos.
+- **`affected_bets` sin ítem de origen:** el catálogo pone ese conteo en `market.result_corrected`, pero el ítem del resultado no lo guarda. Eso rompe la regla de que cada evento sale de un solo ítem.
+
+---
+
+*Friday, Dec 11, 2026, 12:16 AM (UTC-3)*
+
+**Draftea Challenge:** [question card] Dos arreglos en los eventos de market
+1. ¿Cómo resolvemos el event_id repetido en los eventos de market?
+   - Sumar el tipo de evento al id: result#<market>#<version>#<type> (recomendado)
+   - Dejar el id y documentar que se deduplica por event_id + event_type
+2. ¿Qué hacemos con affected_bets en market.result_corrected?
+   - Sacarlo del catálogo y del schema; el que lo necesite lo cuenta (recomendado)
+   - Dejarlo y aclarar que lo calcula el coordinador de settlement, como excepción a la regla de un ítem
+(Answered in chat instead of on the card.)
+
+---
+
+*Friday, Dec 11, 2026, 12:20 AM (UTC-3)*
+
+**Nicolás:** event_id: sumá el tipo al id. affected_bets: sacalo del catálogo y del schema. y el archivo en s3: firehose con gzip, es configuración no diseño nuevo. ajustá el costo del archivo con un ratio de compresión explícito como supuesto y sacá ese riesgo o bajalo de nivel. cuidá data-and-events que está en 2476 de 2500. al final, conteo, tests, schemas validando y transcript actualizado hasta el último cambio
+
+---
+
+*Friday, Dec 11, 2026, 12:20 AM (UTC-3)*
+
+**Draftea Challenge:** Dale: sumo el tipo de evento al `event_id`, saco `affected_bets` y configuro Firehose con gzip, poniendo el ratio de compresión como supuesto explícito. data-and-events no va a pasar de 2500.
+
+---
+
+*Friday, Dec 11, 2026, 12:20 AM (UTC-3)*
+
+**Draftea Challenge:** Cuando esté, te paso el costo recalculado, el conteo, los tests, la validación de los schemas y el transcript actualizado.
 
 ---
