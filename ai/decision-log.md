@@ -153,13 +153,13 @@ Items deliberately deferred to the section where they belong.
 | P-02 | Ledger retention, hot window and archive (e.g. S3 Object Lock); volume is unknown (A-10) | operations.md (resolved: 7 days in Kinesis, S3 Object Lock 5 years, hot window H) | D-01 |
 | P-03 | How and how often the house balance is computed from insert-only postings | data-and-events.md (resolved: daily official via Athena, indicative intraday) | D-01 |
 | P-04 | About 6 row writes per placement, about 72k/s at burst, as an input to the database choice | D-02 (resolved: 3 items, 6 write units per placement) | D-01 |
-| P-05 | Cost formula for DynamoDB vs volume, with the 500 bets/s average marked as an assumption; verify on-demand and provisioned prices | operations.md (resolved: formula in operations) | D-02 |
+| P-05 | Cost formula for DynamoDB vs volume, with the 500 bets/s average marked as an assumption; verify on-demand and provisioned prices | operations.md (resolved: DynamoDB request cost from the brief rates, 200/s assumed average and 4,000/s upper bound; no daily volume invented) | D-02 |
 | P-06 | Pre-warming before scheduled big matches (table and GSI); verify the DynamoDB warm throughput feature and on-demand scaling limits in AWS docs | operations.md (resolved: warm throughput is one-off and cannot be lowered; quotas must be raised) | D-02 |
 | P-07 | Load test of placement plus settlement at about 20k transactions/s as rollout validation (no benchmark in this submission) | operations.md (resolved: described as rollout validation) | D-02 |
 | P-08 | Outbox: DynamoDB Streams vs a separate outbox table | D-03 (resolved: Kinesis Data Streams for DynamoDB) | D-02 |
 | P-09 | GSI lag at market suspension: a bet accepted just before suspension must not be left unsettled (eventually consistent market GSI) | D-05 (resolved: stream safety net plus 0-open-bets check) | D-02 |
 | P-10 | Transport to consumers (Kinesis fan-out vs EventBridge vs SNS/SQS), public event catalog and schema versioning | data-and-events.md (resolved: public Kinesis stream, user events by `user_id`, market events by `market_id`) | D-03 |
-| P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md (resolved: formula in operations) | D-03 |
+| P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md (Kinesis listed as not priced; look up shards and CDC units at estimation time) | D-03 |
 | P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-06 (resolved: the guard becomes the result version, `effective_version` on the bet) | D-03 |
 | P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md (resolved: alarms table) | D-03 |
 | P-14 | Whether placements rejected for stale odds or suspended markets count against the 99.95% placement availability SLO | operations.md (resolved: only system failures and our own odds lag count) | D-04 |
@@ -175,11 +175,11 @@ Items deliberately deferred to the section where they belong.
 | ID | Conflict | Quotes | Status |
 |----|----------|--------|--------|
 | C-01 | Fast settlement vs result corrections | "95% of a market's bets within 60 seconds of the result" vs "the provider occasionally corrects a result it already sent" and "Money is never lost, created, or paid twice" | Resolved by D-06 (version guard, reversal plus new settlement); business rules in A-02 |
-| C-02 | Fresh odds vs placement latency and availability | "An external odds service is the source of truth for prices, and prices change many times per second" vs "p99 under 400 ms" and "99.95%" | Open (resolved by D-04) |
-| C-03 | Immutable records vs corrections | "Records are immutable" means corrections must be compensating entries, never updates | Open (shapes D-01) |
+| C-02 | Fresh odds vs placement latency and availability | "An external odds service is the source of truth for prices, and prices change many times per second" vs "p99 under 400 ms" and "99.95%" | Resolved by D-04 / ADR-004 (accept equal or better odds, fail closed on stale, in-memory feed) |
+| C-03 | Immutable records vs corrections | "Records are immutable" means corrections must be compensating entries, never updates | Resolved by D-01 / ADR-001 (immutable records, compensating entries, never updates) |
 | C-04 | Goal burst and settlement hit the same wallets at the same time | "12,000 per second for about 60 seconds" after a goal; a goal also resolves live markets; see N-01 | Resolved by D-05 (rate cap, pre-warming, minimal brake) |
-| C-05 | Constant balance reads vs consistency and cost | "roughly 20 for every bet placed": 80k reads/s sustained, 240k reads/s in a burst | Open |
-| C-06 | Availability target vs team size and cost | "99.95%" (about 21.6 min/month) vs "6 backend engineers build and run this" and "Infrastructure cost matters"; "during live events" is not defined | Open |
+| C-05 | Constant balance reads vs consistency and cost | "roughly 20 for every bet placed": 80k reads/s sustained, 240k reads/s in a burst | Resolved by A-08 and `docs/data-and-events.md` (displayed balance may lag about 1 s, eventually consistent; placement uses strong consistency) |
+| C-06 | Availability target vs team size and cost | "99.95%" (about 21.6 min/month) vs "6 backend engineers build and run this" and "Infrastructure cost matters"; "during live events" is not defined | Resolved by O-1, O-2, O-3 in `docs/operations.md` (compute split, SLO counting system failures only; cost still matters) |
 | C-07 | Withdrawals vs corrections | Withdrawing freshly settled winnings makes C-01 worse | Resolved by D-06 (negative balance as debt); business rules in A-02, A-05 |
 
 ---

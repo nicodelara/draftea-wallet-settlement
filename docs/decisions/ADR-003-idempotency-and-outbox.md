@@ -4,7 +4,7 @@
 
 ## Context
 
-Four inputs can repeat: client retries of a placement, duplicate deposit confirmations from the payment provider, duplicate results (delivered at-least-once), and reprocessing of a bet's settlement after a crash. Money must never be paid twice. Downstream teams need every committed money movement, with no lost or phantom events. Regulatory reporting must be able to re-read 5 years of history.
+Four inputs can repeat: client placement retries, duplicate deposit confirmations, duplicate results (at-least-once), and settlement reprocessed after a crash. Downstream teams need every committed movement with no lost or phantom events; regulators need 5 years of history.
 
 ## Options considered
 
@@ -16,23 +16,21 @@ Four inputs can repeat: client retries of a placement, duplicate deposit confirm
 
 ## Decision
 
-- **Idempotency is part of the money write.** Every ledger transaction ID is deterministic (for example `place#<user>#<client_key>`, `settle#<bet>#<result_version>`) and written with `attribute_not_exists` in the same `TransactWriteItems` that moves the money. Settlement adds the per-bet `effective_version` condition (ADR-006) as a second, independent guard. Per-input rules: [`docs/data-and-events.md`](../data-and-events.md#idempotency-rules).
-- **The outbox is change data capture on the insert-only ledger.** Kinesis Data Streams for DynamoDB keeps 7 days; a translator publishes versioned public events; Firehose archives to S3. Consumers deduplicate by transaction ID.
-- **`user_seq` is assigned optimistically (U-1, decided 2026-12-10).** Every balance write reads the balance item strongly consistently, conditions on `user_seq = :read`, and sets `:read + 1` on the balance and on the transaction's ledger items. A condition failure retries the loop a bounded number of times.
-- **Order is guaranteed per `(user_id, currency, user_seq)` (U-2).** One sequence per balance item, gapless; no order between a user's currencies. Consumers do not use `ApproximateCreationDateTime`.
-- **A replay is detected only where it can matter (U-3):** the idempotency item is read only when a placement is about to be rejected, or when the cancellation reason shows the ledger item already exists.
-
-Loop and replay steps: [`specs/tasks/01-place-bet.md`](../../specs/tasks/01-place-bet.md). Consumer ordering: [`docs/data-and-events.md`](../data-and-events.md#transport-and-guarantees-p-10).
+- **Idempotency is part of the money write.** Ledger transaction IDs are deterministic (`place#<user>#<client_key>`, `settle#<bet>#<result_version>`) and written with `attribute_not_exists` in the same `TransactWriteItems` that moves the money. Settlement adds the per-bet `effective_version` condition (ADR-006). Rules per input: [`docs/data-and-events.md`](../data-and-events.md#idempotency-rules).
+- **The outbox is change data capture on the insert-only ledger:** Kinesis Data Streams for DynamoDB (7 days), a translator publishing versioned public events, Firehose to S3. Consumers deduplicate by transaction ID.
+- **`user_seq` is optimistic (U-1).** Each balance write reads the balance strongly, conditions on `user_seq = :read` and sets `:read + 1` on the balance and ledger items; conflicts retry, bounded ([`specs/tasks/01-place-bet.md`](../../specs/tasks/01-place-bet.md)).
+- **Order is per `(user_id, currency, user_seq)` (U-2):** gapless per balance item, none across currencies. Consumers ignore `ApproximateCreationDateTime` ([`docs/data-and-events.md`](../data-and-events.md#transport-and-guarantees-p-10)).
+- **Replay is detected only where it matters (U-3):** the idempotency item is read only when a placement is about to be rejected.
 
 ## What we give up
 
-- Consumers must tolerate duplicates and reordering, both documented Kinesis behaviours.
-- Public event schemas depend on a translator that must change with the table design.
-- Kinesis cost on top of DynamoDB; formula in `docs/operations.md`.
+- Consumers must tolerate duplicates and reordering.
+- Public event schemas depend on a translator tied to the table design.
+- Kinesis cost on top of DynamoDB (not priced in `docs/operations.md`).
 - Rejection records cost a write; after 24 hours a retried key is evaluated again.
-- No order between a user's currencies (U-2); a future currency-conversion transaction would need this revisited.
-- The replay lookup (U-3) costs one read on the rejection path only and relies on per-item cancellation reasons (returned by DynamoDB Local; to verify on the service).
-- Optimistic `user_seq` (U-1) adds one strongly consistent read per balance write (about 12k read units/s at the placement burst plus 7.9k/s for settlement) and one round trip inside the placement p99. Retries happen only when the same user writes concurrently, which already conflicts in DynamoDB.
+- No order between a user's currencies (U-2); currency conversion would need this revisited.
+- The replay lookup (U-3) costs one read on the rejection path and relies on per-item cancellation reasons (seen in DynamoDB Local; verify on the service).
+- Optimistic `user_seq` (U-1) adds one strongly consistent read per balance write (about 12k read units/s at the burst, plus 7.9k/s for settlement) and a round trip in placement p99. Retries only follow concurrent writes by the same user.
 
 ## What would make us change our mind
 

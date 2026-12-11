@@ -6,7 +6,7 @@ A sports-betting wallet on AWS in Go, for a team of 6. Placement bursts reach 12
 
 ## Architecture at a glance
 
-DynamoDB holds the ledger, balances and bets in one table. Placement runs on Fargate; settlement fans out through SQS to Lambda workers. Kinesis CDC is the outbox, archived to S3. Details: [`docs/architecture.md`](docs/architecture.md).
+DynamoDB holds the ledger, balances and bets in one table. Placement runs on Fargate; settlement fans out through SQS to Lambda workers. Kinesis CDC is the outbox, archived to S3. See [`docs/architecture.md`](docs/architecture.md).
 
 ## Key decisions
 
@@ -21,30 +21,30 @@ DynamoDB holds the ledger, balances and bets in one table. Placement runs on Far
 
 ```sh
 cd src
-make test               # unit tests with -race, no Docker
-make dynamodb-up        # docker compose: amazon/dynamodb-local on :8000
+make test               # unit tests, -race, no Docker
+make dynamodb-up        # amazon/dynamodb-local on :8000
 make test-integration   # needs DYNAMODB_ENDPOINT (default http://localhost:8000)
 make test-stress        # integration tests, -race -count=3
 ```
 
 ## What is tested
 
-31 tests: 10 unit (one fuzz) and 21 against DynamoDB Local. They try to break the design: concurrent bets on one balance never overdraw; a replayed key returns the original bet; a version race pays once; only clawback may go negative. See [`src/README.md`](src/README.md) and [`ai/notes.md`](ai/notes.md).
+31 tests: 10 unit (one fuzz) and 21 against DynamoDB Local. They try to break the design: concurrent bets never overdraw; a replayed key returns the original bet; a version race pays once; only clawback may go negative. See [`src/README.md`](src/README.md) and [`ai/notes.md`](ai/notes.md).
 
 ## Known limits
 
-DynamoDB Local does not prove contention. Not implemented: fan-out, late-bet consumer, event translator, odds cache, wallet service ([`specs/README.md`](specs/README.md)). Open questions for Draftea: [`docs/assumptions.md`](docs/assumptions.md).
+DynamoDB Local does not prove contention. Not implemented ([`specs/README.md`](specs/README.md)): fan-out, late-bet consumer, event translator, odds cache, wallet service. Open questions: [`docs/assumptions.md`](docs/assumptions.md).
 
 ## Biggest risks
 
-1. **DynamoDB write cost and contention at real volume.** 14 write units per bet scale linearly; contention needs a load test (ADR-001, ADR-002).
-2. **Lambda scale-up at settlement start is unverified.** The fallback is Fargate workers ([`docs/operations.md`](docs/operations.md)).
-3. **Correction and clawback policy is open with Draftea (A-02).** Negative balances may not be allowed.
+1. **DynamoDB write cost and contention at real volume.** 14 write units per bet scale linearly; contention needs a load test (ADR-002).
+2. **Lambda scale-up at settlement start is unverified.** Fallback: Fargate workers ([`docs/operations.md`](docs/operations.md)).
+3. **Correction and clawback policy is open with Draftea (A-02);** negative balances may not be allowed.
 
 ## What next
 
-1. Run the load test in [`docs/operations.md`](docs/operations.md) (also answers P-18).
-2. Implement fan-out, the late-bet consumer and the event translator ([`specs/README.md`](specs/README.md)).
+1. Run the load test in [`docs/operations.md`](docs/operations.md).
+2. Implement fan-out, late-bet consumer and event translator ([`specs/README.md`](specs/README.md)).
 3. Confirm A-02 (clawback), A-17 (odds freshness) and A-19 (minimum odds) with Draftea.
 
 ## IDs used in this repo
@@ -56,6 +56,6 @@ DynamoDB Local does not prove contention. Not implemented: fan-out, late-bet con
 
 ## Repository layout
 
-- `docs/`: design documents; `docs/decisions/`: ADR-001 to ADR-006
+- `docs/`: design; `docs/decisions/`: ADR-001 to ADR-006
 - `specs/`: guardrails and task specs; `src/`: the Go slice
 - `ai/`: decision log, notes on AI use, transcripts

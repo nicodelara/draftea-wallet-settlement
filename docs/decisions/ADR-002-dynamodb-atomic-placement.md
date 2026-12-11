@@ -18,17 +18,17 @@ A placement must debit the stake and create the bet atomically. Two concurrent b
 | 99.95% | Writer failover consumes error budget | No failover of our own |
 | Per-market settlement and corrections | Strongly consistent index | Sharded, eventually consistent GSI |
 | Team of 6 | Vacuum, partitions, connection pooling, upgrades | Little to operate; careful key design |
-| Cost | Roughly flat per instance | Linear per write (formula in `docs/operations.md`) |
+| Cost | Roughly flat per instance | Linear per write (priced in `docs/operations.md`) |
 
 ## Decision
 
 Option 2. A placement is one `TransactWriteItems` of 3 items:
 
-- **Balance item.** One per user and currency (`SK balance#<currency>`, A-09). It holds `available` and `pending_stakes` together, updated with `available = available - stake, pending_stakes = pending_stakes + stake` under the conditions `attribute_exists` and `available >= stake`. A bet in a currency the user has no balance item for fails the condition and is rejected as `currency_mismatch`.
+- **Balance item.** One per user and currency (`SK balance#<currency>`, A-09). It holds `available` and `pending_stakes` together, updated with `available = available - stake, pending_stakes = pending_stakes + stake` under the conditions `attribute_exists` and `available >= stake`. A bet in a currency without a balance item fails the condition: `currency_mismatch`.
 - **Ledger transaction item** with its postings embedded (ADR-001).
 - **Bet item.**
 
-If two bets race, one succeeds; the other is cancelled, retried, and rejected for insufficient funds. Bets are indexed by market in a GSI sharded as `market_id#shard`, so settling 500,000 bets does not hit one partition. Table and GSI capacity are pre-warmed (see below).
+If two bets race, one succeeds; the other is cancelled, retried, and rejected for insufficient funds. Bets are indexed by market in a GSI sharded as `market_id#shard`, so settling 500,000 bets does not hit one partition.
 
 ## What we give up
 

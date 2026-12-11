@@ -4,7 +4,7 @@
 
 ## Context
 
-The results provider delivers at least once, can deliver out of order, and occasionally corrects a result it already sent. The brief asks what happens when "a correction arrives after winners were paid". ADR-003 and ADR-005 guarded settlement with the bet moving from `open` to `settled`. That guard cannot express a second settlement of the same bet (P-12). Corrections are rare, so correctness and auditability matter here more than write cost.
+The results provider delivers at least once, out of order, and occasionally corrects a result it already sent; the brief asks what happens when "a correction arrives after winners were paid". The `open` to `settled` guard of ADR-003 and ADR-005 cannot express a second settlement of a bet (P-12).
 
 ## Options considered
 
@@ -16,24 +16,24 @@ The results provider delivers at least once, can deliver out of order, and occas
 
 ## Decision
 
-- **The guard is the result version** (replaces `open` to `settled`). Each bet stores `effective_version`, absent while open. A first settlement of `v` requires it absent; a re-settlement from `p` to `v` requires `effective_version = :p AND :p < :v`. On a failed condition the worker re-reads and does nothing (`>= v`) or re-settles (`< v`). With the insert-only ledger IDs (ADR-003), a version applies to a bet at most once and an older version never overwrites a newer one.
-- **Re-settlement is reversal plus new settlement, only for bets whose outcome changed.** One `TransactWriteItems` of 4 items (`reverse#<bet>#<p>`, `settle#<bet>#<v>`, balance, bet), about 9 write units. The ledger reads "paid X, reversed X, paid Y".
-- **A negative balance is debt on `available`.** A clawback is the only write without `available >= amount`, and a test asserts it. Existing conditions then block spending, future credits cover the debt first, and `balance.went_negative` is published for risk.
-- **Highest result version wins.** The market result is written with `result_version < :v`; a late lower version is discarded and logged. An old coordinator stops enqueuing per batch; correctness comes from the per-bet guard, not from a market-version check inside each transaction (a hot item at about 8k/s).
-- **Corrections are new events** (`market.result_corrected`, `bet.settlement_corrected`), each derived from a single ledger item. `bet.settled` is never edited.
+- **The guard is the result version**. Each bet stores `effective_version`, absent while open. A first settlement of `v` requires it absent; a re-settlement from `p` to `v` requires `effective_version = :p AND :p < :v`. On failure the worker re-reads: it does nothing (`>= v`) or re-settles (`< v`). With insert-only ledger IDs (ADR-003), a version applies once per bet and an older one never overwrites a newer one.
+- **Re-settlement is reversal plus new settlement, only for bets whose outcome changed:** one `TransactWriteItems` of 4 items (`reverse#<bet>#<p>`, `settle#<bet>#<v>`, balance, bet), about 9 write units. The ledger reads "paid X, reversed X, paid Y".
+- **A negative balance is debt on `available`.** A clawback is the only write without `available >= amount`, and a test asserts it. Other conditions then block spending, future credits cover the debt first, and `balance.went_negative` goes to risk.
+- **Highest result version wins.** The market result is written with `result_version < :v`; a late lower version is discarded. Correctness rests on the per-bet guard, not a market check in each transaction (a hot item at about 8k/s).
+- **Corrections are new events** (`market.result_corrected`, `bet.settlement_corrected`), each derived from one ledger item. `bet.settled` is never edited.
 
-Detail: [`specs/tasks/02-settle-bet.md`](../../specs/tasks/02-settle-bet.md) (guard, re-settlement, clawback); [`docs/data-and-events.md`](../data-and-events.md) (GSI with settled bets, event catalog).
+Detail: [`specs/tasks/02-settle-bet.md`](../../specs/tasks/02-settle-bet.md).
 
 ## Questions for Draftea
 
-Clawback, unrecovered debt, pending withdrawals, correction window and provider versions: A-02 in [`docs/assumptions.md`](../assumptions.md).
+Clawback, bad debt, pending withdrawals, correction window, provider versions: A-02 in [`assumptions.md`](../assumptions.md).
 
 ## What we give up
 
-- A user can see a negative balance in the app, with UX and regulatory implications we do not know yet.
-- Re-settlement costs 9 write units instead of 7, which is acceptable because corrections are rare.
-- Comparing outcomes per bet adds coordinator logic, tested per bet type (single bets only, A-01).
-- Downstream teams must handle a correction event instead of a simpler "replace" model.
+- A user can see a negative balance, with UX and regulatory implications still unknown.
+- Re-settlement costs 9 write units instead of 7; acceptable, as corrections are rare.
+- Comparing outcomes per bet adds coordinator logic, tested per bet type (single bets, A-01).
+- Downstream teams must handle correction events, not a simpler "replace".
 
 ## What would make us change our mind
 
