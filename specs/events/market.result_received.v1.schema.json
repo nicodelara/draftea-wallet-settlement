@@ -49,6 +49,11 @@
           }
         }
       }
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^result#[^#]+#[0-9]+#result_received$",
+      "description": "result#<market>#<version>#result_received (U-4)."
     }
   },
   "required": [
@@ -57,7 +62,7 @@
   ],
   "examples": [
     {
-      "event_id": "result#m_7#3",
+      "event_id": "result#m_7#3#result_received",
       "event_type": "market.result_received",
       "schema_version": "1.0",
       "partition": "market#m_7",

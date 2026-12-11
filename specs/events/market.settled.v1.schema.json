@@ -42,6 +42,11 @@
           "description": "Number of bets settled for this market."
         }
       }
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^result#[^#]+#[0-9]+#settled$",
+      "description": "result#<market>#<version>#settled (U-4)."
     }
   },
   "required": [
@@ -50,7 +55,7 @@
   ],
   "examples": [
     {
-      "event_id": "result#m_7#3",
+      "event_id": "result#m_7#3#settled",
       "event_type": "market.settled",
       "schema_version": "1.0",
       "partition": "market#m_7",

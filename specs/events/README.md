@@ -6,7 +6,7 @@ JSON Schema (draft 2020-12) for the public events, one file per event type and m
 
 ## Conventions
 
-- [`envelope.schema.json`](envelope.schema.json) is shared by every event. `currency` and `seq` are required on user events (their own schema requires them) and omitted on market events, whose schemas require a `market#` partition.
+- [`envelope.schema.json`](envelope.schema.json) is shared by every event. `currency` and `seq` are required on user events (their own schema requires them) and omitted on market events, whose schemas require a `market#` partition and an `event_id` ending in their own type: `result#<market>#<version>#<type>` (U-4).
 - Money is an `int64` in centavos, never a float. Odds are an `int64` scaled by 10^4 (ADR-004). `currency` and `seq` live in the envelope, not in the payload.
 - Within a major version only optional fields are added, and consumers ignore unknown fields, so payloads allow additional properties.
 

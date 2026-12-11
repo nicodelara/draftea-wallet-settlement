@@ -141,6 +141,13 @@ D-05 was split on Nicolás's request (2026-12-10) so normal settlement and corre
   - The condition on the ledger item still guarantees one write per key; the lookup only chooses the answer.
 - **Weakest point:** it relies on per-item cancellation reasons, which DynamoDB Local returns (verified there, to verify on the service), and the extra read happens exactly on the rejection path, which is frequent during a goal.
 
+### U-4: Market event IDs and the corrected-market event (decision by Nicolás, 2026-12-11)
+
+- **Problem:** the market dedupe key was `event_id` = `result#<market>#<version>`, so `market.result_received`, `market.result_corrected` and `market.settled` of the same version shared one ID, and a consumer deduplicating by `event_id` would drop distinct events. Also, `market.result_corrected` carried `affected_bets`, which its source item `result#<version>` does not hold, against "every public event is derived from a single item".
+- **Decision (Nicolás):** append the event type: `result#<market>#<version>#<type>`, where `<type>` is the event type without the `market.` prefix (`result_received`, `result_corrected`, `settled`); remove `affected_bets`, and consumers that need the count derive it from their own `bet.settlement_corrected` events.
+- **Why:** dedupe by `event_id` must not drop distinct market events of the same version; the corrected event stays derivable from one item.
+- **Archive:** Firehose delivers to S3 with GZIP compression (configuration, not a design change); the compression ratio, 2:1, is an unmeasured assumption (`data-and-events.md`, cost math).
+
 ---
 
 ## Pending by section

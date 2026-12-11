@@ -23,7 +23,7 @@
 
 **Currency (A-09, decided 2026-12-10).** The currency is part of the balance key, so a second currency is a new item, not a migration. A bet stores the currency it was placed in. Placement and settlement address `balance#<bet currency>` only: a placement in a currency the user has no balance item for is rejected (`currency_mismatch`), and settlement credits the currency stored on the bet. Every posting carries its currency, and a transaction sums to zero per currency. House accounts are per currency because their postings carry it.
 
-Transaction IDs: `place#<user>#<client_key>`, `deposit#<provider_id>`, `settle#<bet>#<version>`, `reverse#<bet>#<version>`, plus withdrawal IDs derived the same way. House accounts (`house:revenue`, `house:payouts`) exist only as postings inside ledger transactions, so there is no hot house item (ADR-001).
+Transaction IDs: `place#<user>#<client_key>`, `deposit#<provider_id>`, `settle#<bet>#<version>`, `reverse#<bet>#<version>`, plus withdrawal IDs derived the same way. House accounts (`house:revenue`, `house:payouts`) exist only as postings inside ledger transactions, so no hot house item (ADR-001).
 
 ### Idempotency rules
 
@@ -40,11 +40,11 @@ Each ID is written with `attribute_not_exists` in the same transaction that move
 
 - `gsi_pk = market#<id>#<shard>`, with the shard derived from a hash of the bet ID; sort key `bet#<id>`.
 - **It holds every bet, open and settled.** A correction needs the settled ones (P-16). On first resolution all bets are open, so nothing is wasted.
-- Projection `INCLUDE`: `user_id`, `currency`, selection, stake, accepted odds, `status`, `outcome`, `effective_version` (`currency` and `outcome` are two more small attributes; the size estimate below is to verify). A settlement worker computes the outcome from the index entry and writes directly, which saves one `GetItem` per bet (500k reads per big market).
+- Projection `INCLUDE`: `user_id`, `currency`, selection, stake, accepted odds, `status`, `outcome`, `effective_version`. A settlement worker computes the outcome from the index entry and writes directly, which saves one `GetItem` per bet (500k reads per big market).
 - Index entries are about 100 to 200 bytes including the 100 bytes of overhead per index item. A full pass over a 500k-bet market is about 50 to 100 MB, which is about 6k to 12k read units at eventually consistent cost. That makes the 5-minute "0 open bets" pass from ADR-005 cheap.
 - Rejected alternatives: status in the sort key makes every settlement delete and re-insert the index entry; a second, sparse open-bets index adds a write to every placement during the burst.
 
-### Write cost, corrected with the GSI (verified in the AWS docs)
+### Write cost with the GSI (verified in the AWS docs)
 
 The AWS docs say that index updates consume write units from the index, separately from the base table. Putting a new item into the index costs one write. Updating only projected attributes costs one write. Changing an indexed key costs two. Entries are counted up to 1 KB each. A transactional write costs 2 units per table item (prepare and commit). The docs do not say that the index write inside a transaction is doubled, so we count 1 and measure it with `ReturnConsumedCapacity` in the load test (P-18).
 
@@ -77,7 +77,7 @@ At the 12k/s burst that is about **84k WRU/s** for placement. Settlement at 7.9k
 ## House balance (P-03)
 
 - **Official, daily:** an Athena job over the S3 export sums postings per house account. It also proves the global invariant: all postings sum to zero per currency, and every user's projected balance equals the sum of their postings. A mismatch pages on-call.
-- **Indicative, intraday:** a stream consumer aggregates house postings per minute for risk and finance dashboards. Kinesis can duplicate records, so this number is labelled approximate.
+- **Indicative, intraday:** a stream consumer aggregates house postings per minute for risk and finance dashboards, labelled approximate because Kinesis can duplicate records.
 - Not done: an exact real-time house balance (A-18; why in [`architecture.md`](architecture.md#what-we-chose-not-to-build-or-solve)).
 
 ## Events
@@ -91,7 +91,7 @@ A translator reads the CDC stream and publishes versioned public events to the `
 | Partition key | `user_id` | `market_id` |
 | Order | Per user and currency, by `user_seq` (U-2) | Per market, by `result_version` |
 | Delivery | At least once | At least once |
-| Dedupe | `event_id` (the ledger transaction ID) | `event_id` (`result#<market>#<version>`) |
+| Dedupe | `event_id` (the ledger transaction ID) | `event_id` (`result#<market>#<version>#<type>`, U-4; `<type>` is the event type without `market.`) |
 | Gap detection | A missing `user_seq` within a (user, currency) means wait, or ask for a replay | A missing version is normal: the provider may skip versions |
 | Retention | 7 days in Kinesis, 5 years in S3 for replay | Same |
 
@@ -109,7 +109,7 @@ There is no global order, no order between partitions, and no order between a us
 | `bet.settlement_corrected` | user | ledger `settle#` with `supersedes_tx` | previous and new outcome and payout, reversal and new transaction IDs |
 | `balance.went_negative` | user | ledger clawback leaving `available < 0` | balance, cause transaction |
 | `market.result_received` | market | `result#<version>` | version, outcome per selection |
-| `market.result_corrected` | market | `result#<version>` above an earlier one | previous and new version, affected bet count |
+| `market.result_corrected` | market | `result#<version>` above an earlier one | previous and new version |
 | `market.settled` | market | market `state` to `settled` | result version, settled bet count |
 
 Placement rejections are not published. They are idempotency records, not money movements.
@@ -139,7 +139,7 @@ Placement rejections are not published. They are idempotency records, not money 
 ## Retention (P-02)
 
 - Kinesis CDC and public streams keep 7 days, enough to recover a down consumer (ADR-003).
-- Firehose and table exports write to S3 with Object Lock in compliance mode for 5 years: immutable, kept as long as the regulator requires.
+- Firehose (GZIP compression) and table exports write to S3 with Object Lock in compliance mode for 5 years: immutable, as long as the regulator requires.
 - DynamoDB keeps a hot window `H` for statements and corrections, sized by the correction window and statement depth (A-02, A-14). Older items leave only once confirmed in the archive. Table exports require PITR (AWS docs).
 
 ## Cost math
@@ -159,6 +159,6 @@ Formulas behind [`operations.md`](operations.md#monthly-estimate), for 526 milli
 | ALB | A: the API layer is one ALB. 4,200 requests/s (bets plus 20 balance reads each) x 2 KB = 28.8 GB/h = 28.8 LCU: 730 h x ($0.0225 + 28.8 x $0.008) | 185 |
 | CloudWatch | A: one 1 KB log line per placement and per settlement, balance reads not logged, 30-day retention, 100 custom metrics, 10 alarms. 1,003 GB x ($0.50 + $0.03) + 100 x $0.30 + 10 x $0.10 | 563 |
 | Firehose | 3.16B records billed at 5 KB each = 15,049 GB x $0.029 | 436 |
-| S3 | A: uncompressed. Month 12 holds 69,225 GB: 51,200 x $0.023 + 18,025 x $0.022 | 1,574 |
+| S3 | A: Firehose GZIP, 2:1 ratio, unmeasured (no AWS ratio found). 6,020 GB a month becomes 3,010. Month 12 holds 34,613 GB x $0.023; month 60 holds 179,083 GB: 51,200 x $0.023 + 127,883 x $0.022 = $3,991 | 796 |
 
-Sources, read 2026-12-11: AWS Price List API (`pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<service>/current/us-east-1/index.json`, published 2026-12-10), the service pricing pages (Firehose 5 KB rounding, ALB LCU of 1 GB/h) and the DynamoDB developer guide (one CDC unit per item change up to 1 KB; export needs PITR).
+Sources (read 2026-12-11): AWS Price List API (`pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<service>/current/us-east-1/index.json`, published 2026-12-10), service pricing pages (Firehose 5 KB rounding, ALB LCU of 1 GB/h; GZIP is not a billed Firehose feature) and the DynamoDB developer guide (one CDC unit per item change up to 1 KB; export needs PITR).

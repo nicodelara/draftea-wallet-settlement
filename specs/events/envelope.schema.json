@@ -16,7 +16,7 @@
     "event_id": {
       "type": "string",
       "minLength": 1,
-      "description": "Dedupe key: the ledger transaction ID for user events (for example settle#b_123#3), result#<market>#<version> for market events."
+      "description": "Dedupe key: the ledger transaction ID for user events (for example settle#b_123#3), result#<market>#<version>#<type> for market events, where <type> is the event type without the market. prefix (result_received, result_corrected, settled), so distinct market events of one version never share an event_id (U-4)."
     },
     "event_type": {
       "type": "string",
@@ -112,7 +112,7 @@
       "payload": {}
     },
     {
-      "event_id": "result#m_7#3",
+      "event_id": "result#m_7#3#result_received",
       "event_type": "market.result_received",
       "schema_version": "1.0",
       "partition": "market#m_7",

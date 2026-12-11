@@ -26,8 +26,7 @@
       "required": [
         "market_id",
         "previous_version",
-        "result_version",
-        "affected_bets"
+        "result_version"
       ],
       "properties": {
         "market_id": {
@@ -41,13 +40,13 @@
           "type": "integer",
           "minimum": 2,
           "description": "New result version; always above previous_version."
-        },
-        "affected_bets": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Number of bets whose outcome changed and are re-settled."
         }
       }
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^result#[^#]+#[0-9]+#result_corrected$",
+      "description": "result#<market>#<version>#result_corrected (U-4)."
     }
   },
   "required": [
@@ -56,7 +55,7 @@
   ],
   "examples": [
     {
-      "event_id": "result#m_7#3",
+      "event_id": "result#m_7#3#result_corrected",
       "event_type": "market.result_corrected",
       "schema_version": "1.0",
       "partition": "market#m_7",
@@ -64,8 +63,7 @@
       "payload": {
         "market_id": "m_7",
         "previous_version": 2,
-        "result_version": 3,
-        "affected_bets": 41250
+        "result_version": 3
       }
     }
   ]

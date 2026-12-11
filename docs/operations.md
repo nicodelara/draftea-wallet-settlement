@@ -51,11 +51,11 @@ This sizes pre-warming and quotas, not the bill. One burst is 720,000 bets, abou
 | SQS | Settle queue and DLQ | 7 |
 | Fargate and ALB | Placement and wallet API | 620 |
 | CloudWatch | Logs, metrics, alarms | 560 |
-| Firehose and S3 | 5-year archive, at month 12 | 2,010 |
-| **Total** | | **about 12,000 (±30%: 8,500 to 16,000)** |
+| Firehose and S3 | 5-year archive, GZIP, at month 12 | 1,230 |
+| **Total** | | **about 11,400 (±30%: 8,000 to 14,900)** |
 
-- **About $0.000023 per bet** ($23 per million). **DynamoDB requests dominate** (44%), then Kinesis (19%) and the archive (16%).
-- **The archive grows** about 6 TB and $130 a month, uncompressed: about $7,900 a month for S3 alone at 5 years. Compression is not decided.
+- **About $0.000022 per bet** ($22 per million). **DynamoDB requests dominate** (47%), then Kinesis (20%) and the archive (11%).
+- **Archive growth:** GZIP at an assumed 2:1 ratio; S3 alone is about $4,000 a month at 5 years.
 - **Moves the estimate:** GSI write at 2 units (P-18: +$660), items over 1 KB, `H` (about $700 per 30 days), daily full exports instead of incremental (about +$4,200 at 30 days).
 - **Upper bound:** 4,000 bets/s all month makes DynamoDB requests alone about $107,800.
 - **Not priced:** Athena (scan layout not designed), pre-warming (one-off), peak Fargate pre-scaling (hours unknown), data transfer out.
