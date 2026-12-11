@@ -14,6 +14,7 @@ Besides this conversation, I used a separate AI assistant for preparation and se
 - **First-settlement guard.** The original guard accepted "version absent or lower"; the "or lower" pays twice in a v1/v2 race. The AI found it itself on rereading the guard right after committing ADR-006 (self-review); fixed in a follow-up commit, locked in by the version-race test.
 - **`user_seq` undefined (ADR-003).** Never said how a ledger item gets its value; found writing the placement spec, decided as U-1.
 - **`pending` vs `pending_stakes`.** ADR-002's attribute name differed from the data model.
+- **CDC units.** Operations counted 14 per bet, like write units; the AWS docs count one per item change: 6.
 - **Per-user ordering (U-2).** With currency in the balance key each currency has its own sequence, but the docs promised order "per user". Found by the tests; decided: per (user, currency, `user_seq`).
 
 ## What Nicolás overrode

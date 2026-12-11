@@ -150,7 +150,7 @@ Items deliberately deferred to the section where they belong.
 | ID | Item | Goes to | Origin |
 |----|------|---------|--------|
 | P-01 | Odds representation in Go (decimal library vs scaled `int64`) | D-04 (resolved: scaled `int64` x10^4) | D-01 |
-| P-02 | Ledger retention, hot window and archive (e.g. S3 Object Lock); volume is unknown (A-10) | operations.md (resolved: 7 days in Kinesis, S3 Object Lock 5 years, hot window H) | D-01 |
+| P-02 | Ledger retention, hot window and archive (e.g. S3 Object Lock); volume is unknown (A-10) | data-and-events.md (resolved: 7 days in Kinesis, S3 Object Lock 5 years, hot window H) | D-01 |
 | P-03 | How and how often the house balance is computed from insert-only postings | data-and-events.md (resolved: daily official via Athena, indicative intraday) | D-01 |
 | P-04 | About 6 row writes per placement, about 72k/s at burst, as an input to the database choice | D-02 (resolved: 3 items, 6 write units per placement) | D-01 |
 | P-05 | Cost formula for DynamoDB vs volume, with the 500 bets/s average marked as an assumption; verify on-demand and provisioned prices | operations.md (resolved: DynamoDB request cost from the brief rates, 200/s assumed average and 4,000/s upper bound; no daily volume invented) | D-02 |
@@ -159,7 +159,7 @@ Items deliberately deferred to the section where they belong.
 | P-08 | Outbox: DynamoDB Streams vs a separate outbox table | D-03 (resolved: Kinesis Data Streams for DynamoDB) | D-02 |
 | P-09 | GSI lag at market suspension: a bet accepted just before suspension must not be left unsettled (eventually consistent market GSI) | D-05 (resolved: stream safety net plus 0-open-bets check) | D-02 |
 | P-10 | Transport to consumers (Kinesis fan-out vs EventBridge vs SNS/SQS), public event catalog and schema versioning | data-and-events.md (resolved: public Kinesis stream, user events by `user_id`, market events by `market_id`) | D-03 |
-| P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md (Kinesis listed as not priced; look up shards and CDC units at estimation time) | D-03 |
+| P-11 | Cost formula for Kinesis Data Streams (shards, 7-day retention) plus DynamoDB change data capture units; verify prices | operations.md (resolved: priced at 200 bets/s, on-demand Standard assumed, 6 CDC units per bet; formulas in data-and-events.md) | D-03 |
 | P-12 | Corrections must move a bet out of `settled` (e.g. `settled` to `resettled`) without breaking the `open` to `settled` guard | D-06 (resolved: the guard becomes the result version, `effective_version` on the bet) | D-03 |
 | P-13 | Alerting for deposit ID with a different amount and result version with different content | operations.md (resolved: alarms table) | D-03 |
 | P-14 | Whether placements rejected for stale odds or suspended markets count against the 99.95% placement availability SLO | operations.md (resolved: only system failures and our own odds lag count) | D-04 |

@@ -170,4 +170,54 @@ src/
     store/dynamo/           TransactWriteItems builders, GSI queries
 ```
 
-Domain packages (`ledger`, `wallet`, `bet`, `odds`) have no AWS imports, so concurrency and duplicate tests run against an in-memory store and against DynamoDB Local.
+Domain packages (`ledger`, `wallet`, `bet`, `odds`, `settlement`) have no AWS imports. They define the ports (`bet.PlaceStore`, `bet.QuoteSource`, `settlement.Store`) and `store/dynamo` is the only adapter, so amount rules are unit-tested with test doubles and the concurrency tests run the same code against DynamoDB Local.
+
+**Why this structure:** the risk is in the conditions that protect money, so they live in one adapter package that the integration tests attack, while the rules that compute amounts (odds, payout rounding, postings) are pure and fuzzed. One binary per service matches the deployment split in `operations.md` (Fargate for placement and wallet, Lambda for the rest) over the same packages.
+
+## Patterns
+
+Used:
+
+| Pattern | Where | Why | Source |
+|---|---|---|---|
+| Double-entry, append-only ledger with a projected balance | `ledger`, every money write | Postings sum to zero, so "never lost or created" is checkable | ADR-001 |
+| Conditional atomic write | One `TransactWriteItems` per placement and settlement | Two concurrent bets cannot spend the same balance | ADR-002 |
+| Idempotency key as a deterministic ID | `place#`, `deposit#`, `settle#` inserted with `attribute_not_exists` | The duplicate guard commits with the money | ADR-003 |
+| Transactional outbox by change data capture | Kinesis CDC on insert-only items, event translator | No dual write; the table layout stays private | ADR-003, P-10 |
+| Optimistic concurrency | `user_seq`: read, conditional write, retry | Gapless order per (user, currency) | U-1, U-2 |
+| Version guard, highest version wins | `effective_version` on the bet, `result_version` on the market | Duplicate, late and out-of-order results apply once | ADR-006 |
+| Compensating transactions | Reversal plus new settlement | Records are never edited | ADR-006 |
+| Competing consumers with a DLQ | Coordinator, SQS batches, workers | Crash-safe fan-out; the version guard is the checkpoint | ADR-005 |
+| Write sharding | `by_market` key `market#<id>#<shard>` | No hot partition for a 500k-bet market | ADR-002 |
+| Rate limiting | Fixed settlement cap | Settlement cannot starve placement | ADR-005 |
+| Ports and adapters | Domain packages and `store/dynamo` | Above | - |
+
+Considered and left out:
+
+| Pattern | Why not | Source |
+|---|---|---|
+| Event sourcing | Snapshots, lagging projections and 5 years of schema evolution for 6 engineers | ADR-001 |
+| Mutable balance with a single-entry journal | Cannot prove conservation of money | ADR-001 |
+| Single writer per user over a partitioned queue | Makes placement asynchronous | ADR-002 |
+| Separate idempotency store (Redis `SETNX`), queue dedupe windows | Checked before the write, not with it; windows of minutes | ADR-003 |
+| Explicit outbox item | One more item and 2 write units per placement | ADR-003 |
+| Dual write | Loses or invents events | ADR-003 |
+| Consumers reading CDC directly | Leaks the table layout | P-10 |
+| Workflow engine (Step Functions Distributed Map) | Another service and per-transition cost, no new correctness | ADR-005 |
+| Adaptive brake (feedback control) | Little room inside 60 s; hard to debug on call | ADR-005 |
+| Per-shard bet counters | 33% more write units per placement | ADR-005 |
+| One adjustment entry per correction | Hard to audit across void, win and loss | ADR-006 |
+
+## What we chose not to build or solve
+
+| Item | Why |
+|---|---|
+| Code for the coordinator and fan-out, late-bet consumer, event translator, odds cache, rejection records, wallet service and results ingester | The slice proves the riskiest part, one bet placed and settled under concurrency. The rest is designed in the ADRs and listed for agents in [`specs/README.md`](../specs/README.md) |
+| Load test | Rollout validation (P-07). DynamoDB Local does not prove contention, throttling or p99 |
+| Multi-region | Global Tables double write cost and add conflicts to a single-writer ledger; the brief does not ask (`operations.md`) |
+| Exact real-time house balance | About 4 more write units per posting; exact daily, approximate intraday (A-18) |
+| Global event order | Order per (user, currency) and per market is assumed enough for consumers (A-11) |
+| Parlays and bonus balances | Out of scope; the bet model and the ledger do not block them (A-01, A-04) |
+| Currency conversion | No transaction crosses currencies; ordering would need revisiting (U-2) |
+| Proof of completeness at resolution | Stream safety net and a second GSI pass instead; per-shard counters if Draftea needs it (ADR-005) |
+| Business rules | Clawback and bad debt (A-02), in-play delay (A-16), odds freshness (A-17), minimum odds (A-19) belong to Draftea; the design takes them as configuration |

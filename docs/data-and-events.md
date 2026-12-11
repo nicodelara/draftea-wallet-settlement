@@ -78,7 +78,7 @@ At the 12k/s burst that is about **84k WRU/s** for placement. Settlement at 7.9k
 
 - **Official, daily:** an Athena job over the S3 export sums postings per house account. It also proves the global invariant: all postings sum to zero per currency, and every user's projected balance equals the sum of their postings. A mismatch pages on-call.
 - **Indicative, intraday:** a stream consumer aggregates house postings per minute for risk and finance dashboards. Kinesis can duplicate records, so this number is labelled approximate.
-- Not done: an exact real-time house balance, which would cost about 4 more write units per posting. Question for Draftea (A-18): does anyone need exact house exposure in real time?
+- Not done: an exact real-time house balance (A-18; why in [`architecture.md`](architecture.md#what-we-chose-not-to-build-or-solve)).
 
 ## Events
 
@@ -131,7 +131,34 @@ Placement rejections are not published. They are idempotency records, not money 
 }
 ```
 
-- Schemas live in [`specs/events/`](../specs/events/README.md) (envelope and principal money events written; market and correction schemas listed in the README until written). CI checks every change for backward compatibility.
+- Schemas live in [`specs/events/`](../specs/events/README.md): the envelope and one per catalog event. CI checks every change for backward compatibility.
 - **Within a major version only optional fields are added.** Consumers ignore unknown fields.
 - **A breaking change is a new major version** (`bet.settled` v2) published in parallel with v1 during a deprecation window agreed with the consuming teams. Then v1 is retired.
 - **Events are never edited.** Corrections are new events (ADR-006), and the archive keeps every version for 5 years.
+
+## Retention (P-02)
+
+- Kinesis CDC and public streams keep 7 days, enough to recover a down consumer (ADR-003).
+- Firehose and table exports write to S3 with Object Lock in compliance mode for 5 years: immutable, kept as long as the regulator requires.
+- DynamoDB keeps a hot window `H` for statements and corrections, sized by the correction window and statement depth (A-02, A-14). Older items leave only once confirmed in the archive. Table exports require PITR (AWS docs).
+
+## Cost math
+
+Formulas behind [`operations.md`](operations.md#monthly-estimate), for 526 million bets a month. **A:** assumption.
+
+| Row | Formula | USD |
+|---|---|---|
+| DynamoDB requests | 526M x (14 x $0.625 + 10 x $0.125 + 2 x $0.125) / 1M = 4,603 + 658 + 132 | 5,392 |
+| Storage, PITR, export | A: items up to 1 KB, 3 per bet plus a 0.2 KB GSI entry, `H` = 30 days, daily incremental export. 1,605 GB x $0.25 + 1,505 GB (PITR excludes GSIs) x $0.20 + 3,010 GB exported x $0.10 | 1,003 |
+| CDC units | 6 item changes per bet (3 to place, 3 to settle; GSI writes are not streamed): 3.16B x $0.10 / 1M | 316 |
+| CDC stream | A: on-demand Standard, as no shard count is designed (G-15); records up to 2 KB (old and new image). 6,020 GB in x $0.08 + 4 readers (coordinator, late-bet consumer, translator, Firehose) x 6,020 GB x $0.04 + 1,188 GB held days 2 to 7 x $0.10 + 730 h x $0.04 | 1,593 |
+| `public-events` | A: 2 events per bet, 1 KB each. 1,003 GB x $0.08 + 5 enhanced fan-out teams x 1,003 GB x $0.05 + 198 GB x $0.10 + 730 h x $0.04 | 380 |
+| Lambda | A: 1 GB memory. Workers: 5.26M batches x 0.15 s (100 bets, 10 goroutines, 15 ms each, P-07). Three stream consumers: 94.7M batches of 100 records x 0.2 s. 19.7M GB-s x $0.0000166667 + 99.9M requests x $0.20 / 1M | 349 |
+| SQS | Send, receive, delete per batch plus empty long polls: 16.4M x $0.40 / 1M | 7 |
+| Fargate | A: placement and wallet, 3 tasks each (one per AZ), 2 vCPU and 4 GB. 12 vCPU x 730 h x $0.04048 + 24 GB x 730 h x $0.004445 | 432 |
+| ALB | A: the API layer is one ALB. 4,200 requests/s (bets plus 20 balance reads each) x 2 KB = 28.8 GB/h = 28.8 LCU: 730 h x ($0.0225 + 28.8 x $0.008) | 185 |
+| CloudWatch | A: one 1 KB log line per placement and per settlement, balance reads not logged, 30-day retention, 100 custom metrics, 10 alarms. 1,003 GB x ($0.50 + $0.03) + 100 x $0.30 + 10 x $0.10 | 563 |
+| Firehose | 3.16B records billed at 5 KB each = 15,049 GB x $0.029 | 436 |
+| S3 | A: uncompressed. Month 12 holds 69,225 GB: 51,200 x $0.023 + 18,025 x $0.022 | 1,574 |
+
+Sources, read 2026-12-11: AWS Price List API (`pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<service>/current/us-east-1/index.json`, published 2026-12-10), the service pricing pages (Firehose 5 KB rounding, ALB LCU of 1 GB/h) and the DynamoDB developer guide (one CDC unit per item change up to 1 KB; export needs PITR).

@@ -26,9 +26,7 @@
 
 ## Cost
 
-The brief gives rates, not hours per rate or a daily volume (A-10), so peak capacity and monthly cost are separate. Prices: DynamoDB Standard on-demand, us-east-1, $0.625 per million write request units (WRU) and $0.125 per million read request units (RRU) (AWS pricing page, read 2026-12-10).
-
-Per bet: 14 WRU (7 to place, 7 to settle, GSI included); 10 RRU (20 balance reads at 0.5 each, eventually consistent); 2 RRU (two strongly consistent `user_seq` reads, ADR-003).
+The brief gives rates, not hours per rate or a daily volume (A-10), so peak capacity and monthly cost are separate. Per bet: 14 WRU (7 to place, 7 to settle, GSI included); 10 RRU (20 balance reads at 0.5 each, eventually consistent); 2 RRU (two strongly consistent `user_seq` reads, ADR-003).
 
 ### Peak capacity (not a monthly bill)
 
@@ -40,19 +38,27 @@ Per bet: 14 WRU (7 to place, 7 to settle, GSI included); 10 RRU (20 balance read
 
 This sizes pre-warming and quotas, not the bill. One burst is 720,000 bets, about $7.4 of requests (at $10.25 per million bets); goals per month are not in the brief, so no monthly burst figure.
 
-### Monthly request cost (DynamoDB, place and settle only)
+### Monthly estimate
 
-**Assumption:** the monthly average equals the brief's quiet weekday rate, 200 bets/s, the only continuous non-peak rate it names; the real quiet and peak mix is unknown, so this is not a forecast. The upper bound assumes every second is peak sustained, 4,000 bets/s. Every bet settles once; a month is 2.63 million seconds.
+**Assumption:** the monthly average is the brief's quiet weekday rate, 200 bets/s, the only continuous non-peak rate it names: 526 million bets in a 2.63-million-second month, each settled once. Not a forecast. Prices: us-east-1, read 2026-12-11. Formulas, sizing assumptions and sources: [`data-and-events.md`](data-and-events.md#cost-math).
 
-| Line | 200/s (assumed average) | 4,000/s all month (upper bound) |
+| Service | Role | USD per month |
 |---|---|---|
-| Bets per month | 526 million | 10.5 billion |
-| Writes, 14 WRU per bet | about $4,600 | about $92,050 |
-| Balance reads, 10 RRU per bet | about $660 | about $13,150 |
-| `user_seq` reads, 2 RRU per bet | about $130 | about $2,630 |
-| **DynamoDB requests per month** | **about $5,390** | **about $107,800** |
+| DynamoDB requests | 14 WRU and 12 RRU per bet | 5,390 |
+| DynamoDB storage, PITR, exports | Hot window `H`, assumed 30 days | 1,000 |
+| Kinesis: CDC units and both streams | Outbox and public events, 7 days | 2,290 |
+| Lambda | Workers and stream consumers | 350 |
+| SQS | Settle queue and DLQ | 7 |
+| Fargate and ALB | Placement and wallet API | 620 |
+| CloudWatch | Logs, metrics, alarms | 560 |
+| Firehose and S3 | 5-year archive, at month 12 | 2,010 |
+| **Total** | | **about 12,000 (±30%: 8,500 to 16,000)** |
 
-Not priced here: hot-window storage `H`, pre-warming (one-off), Kinesis (about 14 change units per bet plus shard-hours), Fargate, Lambda, S3, Firehose, Athena. The estimate moves if the GSI write in a transaction costs 2 units (P-18: 16 per bet, writes +14%, about +$660 at 200/s), if reads per bet differ from 20, or if items exceed 1 KB.
+- **About $0.000023 per bet** ($23 per million). **DynamoDB requests dominate** (44%), then Kinesis (19%) and the archive (16%).
+- **The archive grows** about 6 TB and $130 a month, uncompressed: about $7,900 a month for S3 alone at 5 years. Compression is not decided.
+- **Moves the estimate:** GSI write at 2 units (P-18: +$660), items over 1 KB, `H` (about $700 per 30 days), daily full exports instead of incremental (about +$4,200 at 30 days).
+- **Upper bound:** 4,000 bets/s all month makes DynamoDB requests alone about $107,800.
+- **Not priced:** Athena (scan layout not designed), pre-warming (one-off), peak Fargate pre-scaling (hours unknown), data transfer out.
 
 ### What breaks at 10x
 
@@ -114,9 +120,3 @@ One region; DynamoDB, Fargate, Lambda and Kinesis already span its AZs. In a reg
 | Number and total of negative balances | No, dashboard and risk | P-17 |
 | Internal odds lag over threshold | No, burns SLO budget | SLO |
 | Error budget burn rate | Yes, at fast burn | SLO |
-
-## Retention (P-02)
-
-- Kinesis CDC and public streams keep 7 days, enough to recover a down consumer (ADR-003).
-- Firehose and table exports write to S3 with Object Lock in compliance mode for 5 years: immutable, kept as long as the regulator requires.
-- DynamoDB keeps a hot window `H` for statements and corrections, sized by the correction window and statement depth (A-02, A-14). Older items leave only once confirmed in the archive.

@@ -26,7 +26,7 @@ Four inputs can repeat: client placement retries, duplicate deposit confirmation
 
 - Consumers must tolerate duplicates and reordering.
 - Public event schemas depend on a translator tied to the table design.
-- Kinesis cost on top of DynamoDB (not priced in `docs/operations.md`).
+- Kinesis cost on top of DynamoDB (priced in `docs/operations.md`).
 - Rejection records cost a write; after 24 hours a retried key is evaluated again.
 - No order between a user's currencies (U-2); currency conversion would need this revisited.
 - The replay lookup (U-3) costs one read on the rejection path and relies on per-item cancellation reasons (seen in DynamoDB Local; verify on the service).

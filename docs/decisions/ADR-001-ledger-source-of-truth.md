@@ -28,7 +28,7 @@ Option 1. Every money movement is a ledger transaction with two or more postings
 ## What we give up
 
 - Write amplification. In DynamoDB (ADR-002) a placement writes 3 items in one transaction: the ledger transaction with its postings embedded, the balance item, and the bet. That is 6 write units per placement plus 1 for the market GSI, 7 in total, about 84k write units/s at the 12k/s burst (see `docs/data-and-events.md`), against fewer for option 2.
-- Storage grows with postings. Retention and archiving are sized in `docs/operations.md`.
+- Storage grows with postings. Retention and archiving are sized in `docs/data-and-events.md`.
 - The team must keep the projected balance and the postings consistent. A reconciliation job compares them.
 
 ## What would make us change our mind

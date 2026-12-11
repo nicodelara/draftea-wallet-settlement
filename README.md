@@ -33,7 +33,7 @@ make test-stress        # integration tests, -race -count=3
 
 ## Known limits
 
-DynamoDB Local does not prove contention. Not implemented ([`specs/README.md`](specs/README.md)): fan-out, late-bet consumer, event translator, odds cache, wallet service. Open questions: [`docs/assumptions.md`](docs/assumptions.md).
+DynamoDB Local does not prove contention. What we chose not to build or solve, and why: [`docs/architecture.md`](docs/architecture.md#what-we-chose-not-to-build-or-solve). Open questions: [`docs/assumptions.md`](docs/assumptions.md).
 
 ## Biggest risks
 
