@@ -1,6 +1,6 @@
 # Event schemas
 
-JSON Schema (draft 2020-12) for the public events, one file per event type and major version. CI checks every change for backward compatibility.
+JSON Schema (draft 2020-12) for the public events, one file per event type and major version. CI would check every change for backward compatibility (not built).
 
 **Written:** the envelope and one schema for every event in the catalog of [`docs/data-and-events.md`](../../docs/data-and-events.md#catalog), each validated against its examples. Guarantees (P-10: transport, partitioning, ordering, dedupe) and evolution rules are in [`docs/data-and-events.md`](../../docs/data-and-events.md#events).
 

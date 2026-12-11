@@ -33,15 +33,15 @@ Each ID is written with `attribute_not_exists` in the same transaction that move
 |---|---|---|
 | Placement | `place#<user_id>#<client_key>` | Key is mandatory. A request hash is stored, and the same key with another payload returns an error. Rejections are stored with a 24-hour TTL, so the same key always gets the same answer and a retry never ends up accepted at different odds. |
 | Deposit | `deposit#<provider_confirmation_id>` | The same provider ID with another amount is not credited and raises an alert. Chargebacks are compensating entries. |
-| Result | `result#<market_id>#<version>` | The same version with different content raises an alert and is never silently discarded. |
+| Result | `result#<market_id>#<version>` | Same version, same content: no-op, the `attribute_not_exists` write of `result#<version>` fails. The same version with different content raises an alert and is never silently discarded. |
 | Settlement | `settle#<bet_id>#<result_version>` | In the same transaction the bet item is updated under a version condition: a first settlement requires the bet's `effective_version` to be absent, and a re-settlement requires it to equal the previous version, which must be lower (ADR-006). This is a second, independent guard against double payment, and it also allows a correction to re-settle the bet. A re-settlement adds `reverse#<bet_id>#<previous_version>`. |
 
 ### Market GSI (`by_market`)
 
 - `gsi_pk = market#<id>#<shard>`, with the shard derived from a hash of the bet ID; sort key `bet#<id>`.
 - **It holds every bet, open and settled.** A correction needs the settled ones (P-16). On first resolution all bets are open, so nothing is wasted.
-- Projection `INCLUDE`: `user_id`, `currency`, selection, stake, accepted odds, `status`, `outcome`, `effective_version`. A settlement worker computes the outcome from the index entry and writes directly, which saves one `GetItem` per bet (500k reads per big market).
-- Index entries are about 100 to 200 bytes including the 100 bytes of overhead per index item. A full pass over a 500k-bet market is about 50 to 100 MB, which is about 6k to 12k read units at eventually consistent cost. That makes the 5-minute "0 open bets" pass from ADR-005 cheap.
+- Projection `INCLUDE`: `user_id`, `currency`, selection, stake, accepted odds, `status`, `outcome`, `effective_version`. A settlement worker computes the outcome from the index entry and writes directly, saving one `GetItem` per bet (500k reads per big market).
+- Index entries are about 100 to 200 bytes including 100 bytes overhead per index item. A full pass over a 500k-bet market is about 50 to 100 MB, about 6k to 12k read units at eventually consistent cost. That makes the 5-minute "0 open bets" pass from ADR-005 cheap.
 - Rejected alternatives: status in the sort key makes every settlement delete and re-insert the index entry; a second, sparse open-bets index adds a write to every placement during the burst.
 
 ### Write cost with the GSI (verified in the AWS docs)
@@ -131,7 +131,7 @@ Placement rejections are not published. They are idempotency records, not money 
 }
 ```
 
-- Schemas live in [`specs/events/`](../specs/events/README.md): the envelope and one per catalog event. CI checks every change for backward compatibility.
+- Schemas live in [`specs/events/`](../specs/events/README.md): the envelope and one per catalog event. CI would check every change for backward compatibility (not built).
 - **Within a major version only optional fields are added.** Consumers ignore unknown fields.
 - **A breaking change is a new major version** (`bet.settled` v2) published in parallel with v1 during a deprecation window agreed with the consuming teams. Then v1 is retired.
 - **Events are never edited.** Corrections are new events (ADR-006), and the archive keeps every version for 5 years.

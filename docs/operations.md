@@ -9,7 +9,7 @@
 | Coordinator, settlement workers, event translator, late-bet consumer | Lambda with SQS and Kinesis event sources | Bursty, mostly idle; managed checkpoints, retries, DLQs |
 
 - **Rejected:** Lambda for placement (feed subscription or a cache on the critical path); EKS (load for 6 engineers); Fargate for workers (idle tasks, or scaling from zero in 60 seconds).
-- **Settlement rate cap on Lambda:** the event source mapping's maximum concurrency times goroutines per invocation (for example 12 x 10 = 120 in flight) replaces ADR-005's in-memory token bucket; approximate, depending on transaction latency.
+- **Settlement rate cap on Lambda:** event source mapping maximum concurrency times goroutines per invocation (for example 12 x 10 = 120 in flight) replaces ADR-005's in-memory token bucket; approximate, depending on transaction latency.
 - **Risk:** Lambda scale-up on SQS at a big settlement's start is unverified; the load test decides. Fallback: Fargate workers.
 
 ## SLOs
@@ -20,13 +20,13 @@
 | Placement latency | p99 < 400 ms server side | - | p99 of ALB `TargetResponseTime` |
 | Settlement | 95% of a market in 60 s, 100% in 5 min | Market not `settled` 5 minutes after the result | Per market and `result_version`: `occurred_at` of `market.settled` (100%, at 0 open bets) or of the `bet.settled` reaching 95% of the market's bets, minus `occurred_at` of `market.result_received`, joined by `market_id` and `result_version` (`market.settled` has no result time). Over 60 s misses 95%; over 5 min fails |
 
-- **What does not count:** business rejections (insufficient funds, worse odds) and markets the provider suspended.
-- **Stale odds are measured only with our clocks** (provider timestamps are unreliable, ADR-006): each update is stamped at ingestion and in the node's cache. Rejections from our own lag over the freshness threshold (A-17) count against our SLO; others count against a separate **market availability** SLI, against the provider's SLA.
+- **What does not count:** business rejections (insufficient funds, worse odds) and provider-suspended markets.
+- **Stale odds are measured only with our clocks** (provider timestamps are unreliable, ADR-006): each update is stamped at ingestion and at the node's cache. Rejections from our own lag over the threshold (A-17) count against our SLO; others count against a separate **market availability** SLI, against the provider's SLA.
 - Question for Draftea: does availability mean the system's, or what users see including suspended markets?
 
 ## Cost
 
-The brief gives rates, not hours per rate or a daily volume (A-10), so peak capacity and monthly cost are separate. Per bet: 14 WRU (7 to place, 7 to settle, GSI included); 10 RRU (20 balance reads at 0.5 each, eventually consistent); 2 RRU (two strongly consistent `user_seq` reads, ADR-003).
+The brief gives rates, not hours per rate or daily volume (A-10), so peak capacity and monthly cost are separate. Per bet: 14 WRU (7 to place, 7 to settle, GSI included); 10 RRU (20 balance reads at 0.5 each, eventually consistent); 2 RRU (two strongly consistent `user_seq` reads, ADR-003).
 
 ### Peak capacity (not a monthly bill)
 
@@ -62,15 +62,17 @@ One burst is 720,000 bets, about $7.4 of requests ($10.25 per million bets); goa
 
 ### What breaks at 10x
 
+**Breaks first:** DynamoDB write quota and warm throughput. Raise both ahead of time; at about 2,000 bets/s average, revisit ADR-002.
+
 - **10x peak sustained (40,000 bets/s):** about 280,000 write units/s to place (560,000 with settlement) and 400,000 read units/s, far over the 40,000 default.
 - **10x burst (120,000 bets/s):** about 1.4M write units/s and 1.2M read units/s, far beyond quotas and warm throughput.
-- **10x monthly:** requests grow linearly, about $5,390 to $53,900 at 2,000 bets/s average: when ADR-001 and ADR-002 say to compare PostgreSQL, needing sharding.
-- **Settlement:** the 8k/s cap and about 120 in flight become 80k/s and 1,200; Lambda concurrency and per-user conflicts are untested.
+- **10x monthly:** requests grow linearly, about $5,390 to $53,900; ADR-001 and ADR-002 then say to compare PostgreSQL, needing sharding.
+- **Settlement:** the 8k/s cap and about 120 in flight become 80k/s and 1,200; Lambda concurrency and per-user conflicts untested.
 - **Fargate:** peak pre-scaling grows 10x.
 
 ## Pre-warming and quotas (verified in the AWS docs)
 
-- **Warm throughput**, the rate a table or GSI absorbs instantly, is raised in advance per table and GSI, billing mode unchanged; raising it is charged and **it cannot be lowered**, so pre-warming is one-off: about 140k write units/s (84k placement plus 55k settlement) on the table and the `by_market` GSI, because a GSI short on write capacity throttles the base table.
+- **Warm throughput** (rate a table or GSI absorbs instantly) is raised per table and GSI, billing mode unchanged; raising it is charged and **it cannot be lowered**, so pre-warming is one-off: about 140k write units/s (84k placement plus 55k settlement) on the table and `by_market` GSI, as a GSI short on write capacity throttles the base table.
 - **Quotas:** default 40,000 read and 40,000 write units per table, adjustable. Raise writes above about 140k and reads above about 120k (240k balance reads/s at half cost).
 
 ## Load test (rollout validation, not submitted)
@@ -90,14 +92,14 @@ One burst is 720,000 bets, about $7.4 of requests ($10.25 per million bets); goa
 |---|---|
 | Worker crash mid-batch | SQS redelivers after the visibility timeout; settled bets fail the version condition with no effect (ADR-005) |
 | Poison batch | DLQ, pages on-call |
-| CDC or public stream lag | `IteratorAge` alarm; late bets settle when the stream catches up |
+| CDC or public stream lag | `IteratorAge` alarm; late bets settle on catch-up |
 | Crash between money write and event | No dual write: events come from ledger CDC (ADR-003) |
 | Our odds lag over the threshold | Stale-odds rejections burn the SLO budget |
 | Pre-warming falls short | SDK backoff slows placement and settlement (ADR-005) |
 
 ## Region failure
 
-One region; DynamoDB, Fargate, Lambda and Kinesis span its AZs. In a region outage, placement and settlement stop until recovery. Committed ledger, balances and bets survive (DynamoDB, S3 archive); the Fargate odds cache and in-flight SQS messages do not; uncommitted requests retry idempotently. **RPO:** near zero once it is back; no cross-region copy, so permanent loss is not covered. **RTO:** hours for 6 engineers, measured in a runbook. No multi-region now: Global Tables double write cost and add conflicts to a single-writer ledger; the brief does not ask. Revisit for a second country (A-09) or a hard RTO (ADR-001, ADR-002).
+One region; DynamoDB, Fargate, Lambda and Kinesis span its AZs. In a region outage, placement and settlement stop until recovery. Committed ledger, balances and bets survive (DynamoDB, S3 archive); the Fargate odds cache and in-flight SQS messages do not; uncommitted requests retry idempotently. **RPO:** near zero once back; no cross-region copy, so permanent loss is not covered. **RTO:** hours for 6 engineers, measured in a runbook. No multi-region now: Global Tables double write cost and add conflicts to a single-writer ledger; the brief does not ask. Revisit for a second country (A-09) or a hard RTO (ADR-001, ADR-002).
 
 ## Rollout
 
