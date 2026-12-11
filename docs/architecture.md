@@ -126,6 +126,8 @@ sequenceDiagram
   Note over Co: alarm if not settled 5 min after the result (ADR-005)
 ```
 
+**How long a 500,000-bet market takes.** Settlement is capped at about 8,000 bets/s (ADR-005). At that cap, 95% is 475,000 / 8,000 ≈ 59.4 s, and 100% is 500,000 / 8,000 = 62.5 s. The 95% figure is at the edge of the 60 s target: it leaves about 0.6 s for what happens before workers settle at the cap (the coordinator reading the GSI shards and enqueueing, Lambda scale-up on SQS). Those overheads have no number in this design; the load test in [`operations.md`](operations.md#load-test-rollout-validation-not-submitted) measures settlement time to 95% and 100% and Lambda scale-up. The whole market at 62.5 s is inside the 5-minute limit; if placement is throttled after 95%, the minimal brake halves the cap for the last 5% only (ADR-005), and the last 25,000 bets at 4,000/s take 6.25 s.
+
 ## Failure case: a worker dies in the middle of a batch
 
 ```mermaid
@@ -152,6 +154,10 @@ sequenceDiagram
 ```
 
 No money moves twice: each bet's ledger ID and version guard make the second attempt a no-op (ADR-003, ADR-006). The cost is the wasted write units of the cancelled transactions, which the AWS docs say are still charged. With batches of 100, one crash wastes at most about 700 write units.
+
+## Source of truth and rebuilding a balance
+
+The source of truth for a balance is the append-only ledger, not the balance item, which is a projection written in the same transaction (ADR-001). To rebuild one user's balance in one currency, query `PK = user#<id>`, `SK begins_with tx#`, and sum the embedded postings of `user:available` and of `user:pending_stakes` in that currency. Check the sums against `available` and `pending_stakes` on `balance#<currency>`, and that the ledger `user_seq` values of that currency run without gaps up to the balance item's `user_seq`. The daily reconciliation makes the same comparison for every projection. Ledger items older than the hot window `H` leave the table only once confirmed in the archive, so for older history the same sum is replayed from S3: the Firehose archive (GZIP) of the Kinesis CDC records, and the table exports, queried with Athena. A balance at a past point is the same sum over the ledger transactions up to that point, ordered by `user_seq`.
 
 ## Code organization
 
