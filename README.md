@@ -8,14 +8,15 @@ A sports-betting wallet on AWS in Go, for a team of 6. Placement bursts reach 12
 
 DynamoDB holds the ledger, balances and bets in one table. Placement runs on Fargate; settlement fans out through SQS to Lambda workers. Kinesis CDC is the outbox, archived to S3. See [`docs/architecture.md`](docs/architecture.md).
 
-## Key decisions
+## The 5 decisions that matter most
 
 - [ADR-001](docs/decisions/ADR-001-ledger-source-of-truth.md): double-entry append-only ledger; balance projected in the same transaction; currency in the balance key.
 - [ADR-002](docs/decisions/ADR-002-dynamodb-atomic-placement.md): one `TransactWriteItems` with a balance condition; pre-warmed capacity is a permanent floor.
 - [ADR-003](docs/decisions/ADR-003-idempotency-and-outbox.md): deterministic ledger IDs as the idempotency guard; Kinesis CDC as the outbox; optimistic `user_seq`, ordered per (user, currency).
-- [ADR-004](docs/decisions/ADR-004-odds-policy.md): accept equal or better odds; fail closed on stale odds; odds as `int64` x10^4.
 - [ADR-005](docs/decisions/ADR-005-settlement-fan-out.md): coordinator, SQS and workers under a fixed rate cap; stream safety net.
 - [ADR-006](docs/decisions/ADR-006-corrections-and-resettlement.md): per-bet `effective_version` guard; correction is reversal plus new settlement; negative balance as debt.
+
+The odds policy ([ADR-004](docs/decisions/ADR-004-odds-policy.md)) is a product rule, not a money-safety one.
 
 ## How to run
 
@@ -49,7 +50,7 @@ DynamoDB Local does not prove contention. What we chose not to build or solve, a
 
 ## IDs used in this repo
 
-- D-01..D-06 design decisions; C-01..C-07 conflicts in the brief; P-01..P-18 pending items; N-01 analysis note; O-1..O-3 operations decisions; U-1..U-3 `user_seq`, ordering and replay decisions: all in `ai/decision-log.md`.
+- D-01..D-06 design decisions; C-01..C-07 conflicts in the brief; P-01..P-18 pending items; N-01 analysis note; O-1..O-3 operations decisions; U-1..U-4 `user_seq`, ordering, replay and event ID decisions: all in `ai/decision-log.md`.
 - A-01..A-19 assumptions (`docs/assumptions.md`). G-01..G-16 guardrails (`specs/guardrails.md`).
 - PL-1..PL-10 and ST-1..ST-13: acceptance criteria of the placement and settlement tasks (`specs/tasks/`).
 - The transcript uses older names: P-n and S-n for criteria, G-n and S-n for slice and specs choices, bare brief section numbers.
