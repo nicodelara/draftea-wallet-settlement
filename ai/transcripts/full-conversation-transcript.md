@@ -2,7 +2,7 @@
 
 Exported: 2026-12-10 (America/Buenos_Aires). Conversation language: Spanish. Deliverables: English.
 
-Scope: this design-partner chat from the start of the take-home through commit `7bc2d57` (assumptions ≤500, region-failure note, principal event JSON Schemas).
+Scope: this design-partner chat from the start of the take-home through the request that produced commits `3052ce9` and `7fc4061` (remaining event schemas, patterns and not-built sections, per-service monthly cost).
 Omitted stretch: Nicolás's message asking to export the transcript for review ("cuando termines lo de los ids…") and the replies that only executed that export and the first compliance measurement, through the delivery of the uncommitted export. Design decisions after that stretch are included.
 Redactions: none (GitHub username and local paths kept so repository links resolve). No messages rewritten or summarized.
 Timestamps: every message carries its recorded send time (America/Buenos_Aires, minute precision).
@@ -1519,5 +1519,105 @@ Assumptions es el único que pasa el 500 crudo por los `|` de la tabla; en prosa
 *Thursday, Dec 10, 2026, 11:39 PM (UTC-3)*
 
 **Draftea Challenge:** Assumptions quedó en 494, operations en 1495 con el párrafo de región, y los schemas principales están en `7bc2d57`. Ahora extiendo el transcript.
+
+---
+
+*Thursday, Dec 10, 2026, 11:43 PM (UTC-3)*
+
+**Draftea Challenge:** Commit del transcript: `2ee1bd2` (arriba de `7bc2d57`). Saltea solo el tramo del pedido de export; llega hasta assumptions ≤500, región y schemas.
+
+| Doc | `wc -w` | Límite |
+|---|---|---|
+| README | 499 | 500 |
+| assumptions | **494** | 500 |
+| architecture | 885 | 3000 |
+| data-and-events | 1940 | 2500 |
+| operations | **1495** | 1500 |
+| ADR-001..006 | 496, 497, 500, 454, 500, 499 | 500 c/u |
+| notes | 480 | 500 |
+
+Schemas en `specs/events/`: envelope + bet.placed/settled + deposit/withdrawal/balance.went_negative; el README lista el resto.
+
+---
+
+*Thursday, Dec 10, 2026, 11:53 PM (UTC-3)*
+
+**Nicolás:** último paso. en ai/transcripts/README sacá la sección "where it goes", ya no aplica. en el transcript completá los timestamps que dicen "not captured" si los tenés. después hacé una pasada final contra el enunciado y las reglas de trabajo: cada entregable que pide, dónde está en el repo, y si falta algo. corré los tests del slice (-race) para confirmar que siguen verdes. pasame el checklist y qué tengo que mandar exactamente para entregar
+
+---
+
+*Thursday, Dec 10, 2026, 11:53 PM (UTC-3)*
+
+**Draftea Challenge:** Dale, último paso. Arranco por los timestamps del transcript, y en paralelo hago README, la pasada contra el enunciado y los tests con `-race`.
+
+---
+
+*Thursday, Dec 10, 2026, 11:54 PM (UTC-3)*
+
+**Draftea Challenge:** Mis respuestas no tienen hora propia registrada; lo que sí tengo es la hora de inicio de cada turno. Voy a completar los "not captured" con esa hora marcada como "after HH:MM" (es cierto que salieron después de eso) y lo aclaro en el header, sin inventar minutos.
+
+---
+
+*Thursday, Dec 10, 2026, 11:55 PM (UTC-3)*
+
+**Draftea Challenge:** Ya tengo las horas de inicio de cada turno; estoy cruzándolas con cada respuesta del transcript. La pasada contra el enunciado y los tests con `-race` ya están corriendo en paralelo.
+
+---
+
+*Thursday, Dec 10, 2026, 11:55 PM (UTC-3)*
+
+**Draftea Challenge:** Corrijo lo que te dije: sí tengo la hora exacta de cada mensaje, así que los timestamps van a ser los reales, sin "after". Además encontré que el último bloque que agregué al transcript en `2ee1bd2` nunca te lo mandé, así que lo saco.
+
+---
+
+*Thursday, Dec 10, 2026, 11:56 PM (UTC-3)*
+
+**Draftea Challenge:** Timestamps listos en `419a432`: los 100 "not captured" ahora tienen la hora real de envío, y saqué la línea que nunca te había mandado. "Where it goes" ya no está en el README (`5c591b9`). Falta la pasada contra el enunciado y los tests con `-race`; te mando el checklist cuando termine.
+
+---
+
+*Thursday, Dec 10, 2026, 11:57 PM (UTC-3)*
+
+**Draftea Challenge:** Pasada final hecha: está todo lo que pide el enunciado, y los tests del slice pasan con `-race`. Corrí 10 unitarios y 21 de integración contra DynamoDB Local, sin skips, y `go vet` también da limpio. HEAD es `419a432` y está pusheado.
+
+| Entregable | Dónde | Estado |
+|---|---|---|
+| README (enfoque, decisiones, 3 riesgos, what next) | `README.md` | OK, 499 palabras |
+| Assumptions y conflictos | `docs/assumptions.md` | OK, 494 |
+| Arquitectura: contexto, contenedores, secuencias de place, settle y falla, organización del código | `docs/architecture.md` | OK, 885 de 3000 |
+| Datos y eventos: stores, claves, accesos, consistencia, catálogo | `docs/data-and-events.md` | OK, 1940 de 2500 |
+| Operations: SLOs, costo, failure modes, región, 10x, rollout | `docs/operations.md` | OK, 1495 de 1500 |
+| ADRs con sus 5 secciones | `docs/decisions/ADR-001..006` | OK, todos ≤500 |
+| Specs: tareas, criterios y guardrails | `specs/` (PL-1..10, ST-1..13, G-01..16) | OK |
+| JSON Schemas de eventos | `specs/events/` (envelope + 8) | OK; los 4 de market y corrección figuran como "catalog only", coherente en los tres docs |
+| Transcript | `ai/transcripts/` | OK, con el tramo omitido declarado en el header |
+| Notes y decision log | `ai/notes.md` (480), `ai/decision-log.md` | OK, no queda nada "open" |
+| Código (opcional) | `src/` + `src/README.md` | OK, dice qué riesgo retira |
+
+No hay links rotos ni TODOs, y no aparece ningún dato sensible en los archivos. Lo que quedó flojo:
+- **Patrones (pregunta 8 del enunciado):** architecture describe los paquetes, pero no nombra los patrones que usamos ni los que descartamos. Si querés, lo agrego en dos líneas; si no, llevalo preparado para la defensa.
+- **Qué no se construyó (pregunta 9):** está repartido entre "Known limits" del README, `specs/README` y data-and-events, sin una sección propia. Mi recomendación es dejarlo así y defenderlo en vivo.
+- **Email en el historial de git:** los 31 commits tienen como autor `nicodelara@gmail.com`, que está en los metadatos de git, no en los archivos. Recomiendo dejarlo, porque cambiarlo obliga a reescribir toda la historia con force-push.
+- **Alcance del transcript:** llega hasta `7bc2d57`, así que este último paso de limpieza no está adentro.
+
+**Qué mandar:** el enunciado solo pide "A git repository with this layout", con plazo de 7 días desde que lo recibiste. No dice si va por mail o formulario, ni a quién darle acceso. Lo que se entrega es [draftea-wallet-settlement](https://github.com/nicodelara/draftea-wallet-settlement) en `main`. Como el repo es **privado**, antes tenés que invitar como colaborador a quien te indique Draftea, o hacerlo público, y después mandar el link por el canal donde te llegó el challenge.
+
+---
+
+*Thursday, Dec 10, 2026, 11:59 PM (UTC-3)*
+
+**Nicolás:** el enunciado pone la 8 y la 9 en "questions your design must answer", así que van escritas. en architecture: una sección corta de patrones (los que usamos, los que consideramos y descartamos, y por qué) y otra de qué decidimos no construir o no resolver y por qué, juntando lo que hoy está repartido. escribí también los schemas de los 4 eventos que quedaron "catalog only", el enunciado pide catálogo con schemas. costo: el enunciado dice "infrastructure cost matters: we expect a rough monthly estimate" y hoy es solo requests de dynamo. agregá en operations una tabla corta por servicio a 200/s (dynamo requests, storage y pitr, kinesis cdc, lambda, sqs, fargate más alb, cloudwatch, s3/firehose), con total redondo, ±30%, costo por apuesta y qué renglón domina. mismos precios us-east-1, supuestos explícitos, mostrame las cuentas. operations está en 1495, así que recortá o mové a data-and-events lo que haga falta para no pasar 1500. sin diseño nuevo. al final, conteo, tests y transcript actualizado hasta el último cambio
+
+---
+
+*Friday, Dec 11, 2026, 12:00 AM (UTC-3)*
+
+**Draftea Challenge:** Dale. Escribo en architecture las secciones de patrones y de lo que no construimos, los 4 schemas que faltan y la tabla de costo por servicio a 200/s con las cuentas a la vista. Operations no va a pasar de 1500, y al final te paso el conteo, los tests y el transcript.
+
+---
+
+*Friday, Dec 11, 2026, 12:04 AM (UTC-3)*
+
+**Draftea Challenge:** Ya leí los docs y el enunciado, y estoy bajando los precios publicados de AWS para cada renglón del costo. Después vienen las dos secciones de architecture, los 4 schemas y los recortes en operations.
 
 ---
