@@ -5,11 +5,12 @@ Exported: 2026-12-10 (America/Buenos_Aires). Conversation language: Spanish. Del
 Scope: this design-partner chat from the start of the take-home through commit `7bc2d57` (assumptions ≤500, region-failure note, principal event JSON Schemas).
 Omitted stretch: Nicolás's message asking to export the transcript for review ("cuando termines lo de los ids…") and the replies that only executed that export and the first compliance measurement, through the delivery of the uncommitted export. Design decisions after that stretch are included.
 Redactions: none (GitHub username and local paths kept so repository links resolve). No messages rewritten or summarized.
+Timestamps: every message carries its recorded send time (America/Buenos_Aires, minute precision).
 Stripped by construction: tool calls, model reasoning, background wakes, and injected system blocks on user turns.
 
 ---
 
-*(timestamp not captured)*
+*Monday, Dec 7, 2026, 1:29 PM (UTC-3)*
 
 **Draftea Challenge:** Hi Nicolás, I'm Draftea Challenge, and I'll be your sparring partner on the Wallet and Bet Settlement take-home. You'll put each design forward first, and I'll push on it: I'll ask for numbers and failure cases, point out alternatives and where an idea is weak, and keep a running list of open questions until each one is settled with a reason.
 
@@ -48,13 +49,13 @@ The user attached a file. They are already materialized on your box at the exact
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 3:55 PM (UTC-3)*
 
 **Draftea Challenge:** Dale, leo el enunciado completo y te armo los cuatro puntos.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 3:56 PM (UTC-3)*
 
 **Draftea Challenge:** **a) El enunciado en mis palabras**
 
@@ -72,7 +73,7 @@ Diseñamos el núcleo de dinero de una plataforma de apuestas: billeteras, coloc
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 3:56 PM (UTC-3)*
 
 **Draftea Challenge:** **c) Huecos y preguntas para los autores, de mayor a menor impacto**
 
@@ -111,7 +112,7 @@ podemos avanzar creando el repo en mi github personal en privado con la estructu
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 5:10 PM (UTC-3)*
 
 **Draftea Challenge:** Buena pregunta, y la respuesta es que cambia el número pero no la conclusión. Con ~50% ganadoras, las escrituras de **saldo del usuario** bajan a unas 475k × 0.5 / 60 s ≈ **4k/s**. Igual hay dos cosas que no bajan:
 
@@ -124,13 +125,13 @@ Ahora armo el registro de decisiones en inglés y creo el repo privado con la es
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 5:11 PM (UTC-3)*
 
 **Draftea Challenge:** Ya está el registro de decisiones, y voy armando el repo privado. Le puse `draftea-wallet-settlement` como nombre, y cambiarlo es fácil. El log va a quedar en `ai/decision-log.md`, así `docs/` respeta exactamente la estructura del enunciado. Tiene IDs `D-xx` para las decisiones, `C-xx` para los conflictos, `A-xx` para los supuestos y `N-xx` para las cuentas. Agregué un 12.º supuesto, A-12 (apuestas por usuario por mercado), que salió de tu pregunta. Los supuestos quedan como "Proposed" hasta que los confirmes. Tené en cuenta que `docs/assumptions.md` tiene un límite de 1 página, así que después hay que comprimirlos.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 5:12 PM (UTC-3)*
 
 **Draftea Challenge:** El scaffold está listo en mi computadora como un commit local, pero no pude crear el repo en GitHub. La conexión con GitHub está autenticada como `nicodelara`, aunque no tiene una herramienta para crear repositorios ni para hacer push. El commit es `bb58f92` en `main` y tiene los 12 archivos, `ai/decision-log.md` incluido.
 
@@ -155,13 +156,13 @@ El autor del commit quedó como `nicodelara <nicodelara@users.noreply.github.com
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 5:23 PM (UTC-3)*
 
 **Draftea Challenge:** Dale, lo hago en tu Mac. Arranco copiando el bundle a `/Users/nicodelara/proyectos/`.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 5:24 PM (UTC-3)*
 
 **Draftea Challenge:** Listo, el repo [draftea-wallet-settlement](https://github.com/nicodelara/draftea-wallet-settlement) ya está en GitHub, es privado y tiene `main` como rama por defecto. Lo cloné en `/Users/nicodelara/proyectos/draftea-wallet-settlement` y borré el bundle. Antes del push corregí el commit para que use tu `user.name` y `user.email` globales de git; ahora es `203609a` y tiene los 12 archivos. Cuando tengas tu análisis de D-01, seguimos.
 
@@ -173,7 +174,7 @@ El autor del commit quedó como `nicodelara <nicodelara@users.noreply.github.com
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 5:55 PM (UTC-3)*
 
 **Draftea Challenge:** **D-01: ¿Cuál es la fuente de verdad del dinero?**
 
@@ -194,7 +195,7 @@ El autor del commit quedó como `nicodelara <nicodelara@users.noreply.github.com
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 5:55 PM (UTC-3)*
 
 **Draftea Challenge:** **Mi recomendación es A, con ~80% de confianza.** Es la única opción en la que la regla "money is never lost, created, or paid twice" queda como una invariante verificable y no como una promesa del código. Además, las correcciones y la segunda moneda encajan sin cambiar el modelo. Su punto débil es el costo de escritura (~1.5× sobre B) y las cuentas calientes de la casa. Cambiaría de idea si la base que elijamos en D-02 no aguantara ~72k filas/s con transacciones multi-ítem a un costo razonable.
 
@@ -229,13 +230,13 @@ Si no ves nada grave, registralo en el decision log con mi porqué, armá el ADR
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 6:08 PM (UTC-3)*
 
 **Draftea Challenge:** No veo nada grave, solo un detalle que anoto como pendiente para D-04: "decimal" en Go no es un tipo nativo. Ahí vamos a tener que elegir entre una librería de decimales o cuotas como entero escalado (por ejemplo, ×10⁴ en `int64`). Registro D-01, armo el ADR-001 y commiteo en tu repo. De acá en adelante uso máximo 3 subpuntos por decisión.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 6:09 PM (UTC-3)*
 
 **Draftea Challenge:** Listo, el commit `70cf938` ya está pusheado a `main`. Incluye [ADR-001](https://github.com/nicodelara/draftea-wallet-settlement/blob/main/docs/decisions/ADR-001-ledger-source-of-truth.md) y el log con D-01 decidido, tu porqué y su punto débil. Sumé dos supuestos nuevos: A-13 (redondeo para abajo) y A-14 (retención, que queda para operations). También abrí una tabla de pendientes por sección, de P-01 a P-04, con la representación de cuotas, la retención, el saldo de la casa y las ~72k escrituras/s que alimentan D-02. Cuando quieras, te presento D-02.
 
@@ -247,19 +248,19 @@ Si no ves nada grave, registralo en el decision log con mi porqué, armá el ADR
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 6:21 PM (UTC-3)*
 
 **Draftea Challenge:** Bien visto, así como estaba se podía leer que el stake se pagaba desde `house:payouts`. Lo corrijo, hago commit con `docs:` y te presento D-02.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 6:22 PM (UTC-3)*
 
 **Draftea Challenge:** Listo, ya está pusheado `cb26745 docs: clarify win settlement postings in ADR-001`. Ahora el ADR detalla los tres casos (gana, pierde, void).
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 6:22 PM (UTC-3)*
 
 **Draftea Challenge:** **D-02: ¿Cómo hacemos atómicos el débito del stake y la creación de la apuesta, y en qué base?**
 
@@ -298,7 +299,7 @@ Hay tres cosas que tu decisión tiene que cubrir:
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 6:57 PM (UTC-3)*
 
 **Draftea Challenge:** Va la tabla. Asumo Aurora PostgreSQL para "Postgres" y DynamoDB on-demand, con ~20k tx/s en el peor caso (12k colocaciones más 7.9k créditos).
 
@@ -318,7 +319,7 @@ En el conteo, Dynamo gana 4, Postgres 1, hay 3 empates y el costo depende del vo
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 6:57 PM (UTC-3)*
 
 **Draftea Challenge:** **Costo como fórmula.** *Supuesto explícito, inventado y no del enunciado:* un promedio de **500 apuestas/s** en el mes, que es lo mismo que usé para storage.
 
@@ -331,7 +332,7 @@ En el conteo, Dynamo gana 4, Postgres 1, hay 3 empates y el costo depende del vo
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 6:57 PM (UTC-3)*
 
 **Draftea Challenge:** **¿De dónde salía el 60%?** Te soy honesto: no salía de ningún cálculo, fue un juicio subjetivo y no una probabilidad calibrada. Pesé dos cosas a favor de Postgres, que el ledger es relacional y multi-fila y que el costo no crece con el volumen. Contra eso, el riesgo principal, la capacidad del writer único, era algo que yo no podía verificar. Ese 60% quería decir "prefiero A, pero su riesgo más grande está sin probar", y debí decirlo así.
 
@@ -354,13 +355,13 @@ registralo, armá el ADR-002 y actualizá el ADR-001 donde dice que la base de D
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:09 PM (UTC-3)*
 
 **Draftea Challenge:** Anotado. El pre-calentamiento me parece bien y lo sumo. Tiene un punto débil que dejo escrito: los picos que no se agendan, como un alargue o una sorpresa en un partido chico que se vuelve viral, y además el GSI también hay que pre-calentarlo, no solo la tabla. Registro D-02, armo el ADR-002, ajusto el ADR-001 y commiteo.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:10 PM (UTC-3)*
 
 **Draftea Challenge:** Listo, ya está pusheado `ed7968f docs: add ADR-002 (DynamoDB atomic placement), align ADR-001, log D-02`.
 
@@ -380,7 +381,7 @@ Lo que sigue es D-03, idempotencia, junto con el outbox que dejamos pendiente.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:13 PM (UTC-3)*
 
 **Draftea Challenge:** Anotado como P-09 para D-05: que el lag del GSI no deje sin liquidar una apuesta hecha justo antes de suspender el mercado. Lo commiteo junto con la decisión de D-03.
 
@@ -438,13 +439,13 @@ una pregunta: streams retiene solo 24 h y regulatorio va a necesitar releer even
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:25 PM (UTC-3)*
 
 **Draftea Challenge:** Anotadas tus tres defensas extra, que tenías razón en que me faltaban. Ahora verifico en la documentación de AWS lo de Streams contra Kinesis Data Streams for DynamoDB antes de responderte.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:25 PM (UTC-3)*
 
 **Draftea Challenge:** Lo verifiqué en la documentación oficial ([comparación de modelos de CDC](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/streamsmain.html) y [Kinesis Data Streams for DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/kds.html)):
 
@@ -478,13 +479,13 @@ registralo con todo lo de D-03 y armá el ADR-003
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:29 PM (UTC-3)*
 
 **Draftea Challenge:** Va. Registro D-03 completo, armo el ADR-003 y commiteo, que también incluye el P-09 pendiente.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:30 PM (UTC-3)*
 
 **Draftea Challenge:** Listo, ya está pusheado `32177dd docs: add ADR-003 (idempotency and Kinesis outbox), log D-03`.
 
@@ -503,7 +504,7 @@ Lo que sigue es D-04, la política de cuotas, con P-01 (cómo representar la cuo
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:34 PM (UTC-3)*
 
 **Draftea Challenge:** **D-04: política de cuotas.** Primero una premisa que atraviesa los tres subpuntos: el riesgo grande no es la cuota que cambió, es el **past-posting**, o sea aceptar una apuesta después de un gol cuando el mercado ya debería estar suspendido. Sea cual sea la opción, necesitamos conocer el estado de suspensión casi en tiempo real.
 
@@ -535,13 +536,13 @@ Te dejo un hueco que encontré para que decidas cómo cerrarlo. Muchas casas apl
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:53 PM (UTC-3)*
 
 **Draftea Challenge:** Va. Un detalle sobre el umbral de frescura: lo dejo como parámetro de configuración por tipo de mercado, sin valor nuestro, y anoto la pregunta para Draftea como A-17. Si no fuera configurable, el diseño quedaría incompleto. Armo el ADR-004 y commiteo.
 
 ---
 
-*(timestamp not captured)*
+*Wednesday, Dec 9, 2026, 7:53 PM (UTC-3)*
 
 **Draftea Challenge:** Listo, ya está pusheado `a3f38e4 docs: add ADR-004 (odds policy and representation), log D-04`.
 
@@ -560,7 +561,7 @@ Lo que sigue es D-05, liquidación y correcciones, la más pesada. Trae adentro 
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:02 AM (UTC-3)*
 
 **Draftea Challenge:** Me parece bien partirla. Queda D-05 para la liquidación normal y D-06 para correcciones, saldo negativo y resultados fuera de orden, con P-12 adentro. Registro la partición en el log cuando decidas.
 
@@ -568,7 +569,7 @@ Los números que mandan salen del brief: 95% de 500k apuestas en 60 s, o sea una
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:02 AM (UTC-3)*
 
 **Draftea Challenge:** **5.1 Cómo repartimos las 500k y qué pasa si el proceso muere a la mitad**
 
@@ -583,7 +584,7 @@ Los números que mandan salen del brief: 95% de 500k apuestas en 60 s, o sea una
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:02 AM (UTC-3)*
 
 **Draftea Challenge:** **5.2 Cómo convive la liquidación con la ráfaga de apuestas**
 
@@ -601,7 +602,7 @@ Los números que mandan salen del brief: 95% de 500k apuestas en 60 s, o sea una
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:02 AM (UTC-3)*
 
 **Draftea Challenge:** **5.3 Apuestas en vuelo al suspender el mercado (P-09)**
 
@@ -626,19 +627,19 @@ Aclaración: no aceptar apuestas después de la suspensión es D-04 (fail closed
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:14 AM (UTC-3)*
 
 **Draftea Challenge:** Decidido entonces. Registro D-05 con tus agregados y la partición con D-06, armo el ADR-005 y commiteo.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:15 AM (UTC-3)*
 
 **Draftea Challenge:** El ADR-005 y el log actualizado ya están en tu Mac. Ahora commiteo y pusheo.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:16 AM (UTC-3)*
 
 **Draftea Challenge:** Listo, pusheado como `6b065b0 docs: add ADR-005 (normal settlement fan-out), log D-05 and split D-06`.
 
@@ -657,13 +658,13 @@ Ojo con un detalle que te pueden preguntar: el mercado puede estar en `settled` 
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:19 AM (UTC-3)*
 
 **Draftea Challenge:** Va D-06. Antes, una cosa que cambia el planteo: en D-03 y D-05 usamos la transición `open`→`settled` como guarda. Con correcciones esa guarda no alcanza, porque una apuesta liquidada tiene que poder liquidarse de nuevo. Propongo que la guarda pase a ser la versión del resultado, y de ahí salen los tres subpuntos. Las correcciones son raras, así que acá no manda el costo sino la corrección y que se pueda auditar.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:20 AM (UTC-3)*
 
 **Draftea Challenge:** **6.1 Revertir y volver a liquidar una apuesta ya `settled` (P-12)**
 
@@ -681,7 +682,7 @@ Ojo con un detalle que te pueden preguntar: el mercado puede estar en `settled` 
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:20 AM (UTC-3)*
 
 **Draftea Challenge:** **6.2 El ganador ya retiró y el saldo queda negativo**
 
@@ -702,7 +703,7 @@ Ojo con un detalle que te pueden preguntar: el mercado puede estar en `settled` 
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:20 AM (UTC-3)*
 
 **Draftea Challenge:** **6.3 Resultados fuera de orden**
 
@@ -729,19 +730,19 @@ Descarté chequear la versión del mercado dentro de cada transacción de liquid
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:44 AM (UTC-3)*
 
 **Draftea Challenge:** Decidido, A en los tres con tus ajustes. Reviso dónde ADR-003 y ADR-005 hablan de la guarda `open`→`settled` para alinearlos, armo el ADR-006 y commiteo.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:45 AM (UTC-3)*
 
 **Draftea Challenge:** El ADR-006 ya está commiteado. Releyendo la guarda encontré un caso de doble pago y lo estoy corrigiendo en un segundo commit; te lo explico en un momento.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:46 AM (UTC-3)*
 
 **Draftea Challenge:** Listo, quedó en dos commits pusheados: `8dda2da` con el ADR-006 y la alineación, y `fafb142` con una corrección mía.
 
@@ -762,7 +763,7 @@ Con esto cerramos las decisiones núcleo. Lo que sigue es data-and-events, que t
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:57 AM (UTC-3)*
 
 **Draftea Challenge:** Va. Arranco por algo que encontré al preparar esto y que me corresponde a mí: en ADR-002 conté 6 WRU por apuesta, pero no conté la escritura en el GSI. DynamoDB cobra aparte cada escritura en un índice, aproximadamente 1 WRU por ítem de hasta 1 KB proyectado. No estoy seguro de si dentro de una transacción esa escritura se cobra doble: lo verifico en la documentación de AWS antes de escribir el doc.
 
@@ -770,7 +771,7 @@ Si no se cobra doble, la apuesta pasa a 7 WRU y la ráfaga a unas 84k WRU/s, no 
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:57 AM (UTC-3)*
 
 **Draftea Challenge:** **Lo descriptivo (modelo de ítems).** Es una sola tabla:
 
@@ -785,7 +786,7 @@ Las decisiones son tres:
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:57 AM (UTC-3)*
 
 **Draftea Challenge:** **1. GSI por mercado con apuestas liquidadas (P-16)**
 
@@ -801,7 +802,7 @@ Las decisiones son tres:
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:57 AM (UTC-3)*
 
 **Draftea Challenge:** **2. Saldo de la casa (P-03)**
 
@@ -813,7 +814,7 @@ Las decisiones son tres:
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:58 AM (UTC-3)*
 
 **Draftea Challenge:** **3. Transporte a los equipos consumidores (P-10)**
 
@@ -848,13 +849,13 @@ Si querés que esta parte sea decisión (JSON contra Avro/Protobuf, o el registr
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:03 AM (UTC-3)*
 
 **Draftea Challenge:** Decidido A, A y B, con los eventos de mercado particionados por `market_id`. Primero verifico en la documentación de AWS cómo se cobra el GSI dentro de una transacción, y después corrijo números, armo el doc y commiteo.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:05 AM (UTC-3)*
 
 **Draftea Challenge:** Listo, ya está pusheado como `6bcb65d docs: add data-and-events, correct write units with GSI cost`.
 
@@ -892,13 +893,13 @@ Lo que sigue es architecture: diagramas de contexto, contenedores y secuencias d
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:18 AM (UTC-3)*
 
 **Draftea Challenge:** Va. Armo architecture con los cinco diagramas, referenciando solo los ADR, y commiteo.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:19 AM (UTC-3)*
 
 **Draftea Challenge:** Listo, ya está pusheado como `2e27804 docs: add architecture with context, container and sequence diagrams`. Ojo: los diagramas no los rendericé, revisá en GitHub que se vean bien.
 
@@ -922,7 +923,7 @@ No abrí decisiones nuevas, pero hay dos detalles que te pueden preguntar.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:24 AM (UTC-3)*
 
 **Draftea Challenge:** Va operations. Primero las tres decisiones; la parte descriptiva la escribo cuando decidas, junto con el doc. Los números de escalado de Lambda y Fargate los marco "a verificar" porque no los confirmé en la documentación.
 
@@ -936,7 +937,7 @@ No abrí decisiones nuevas, pero hay dos detalles que te pueden preguntar.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:24 AM (UTC-3)*
 
 **Draftea Challenge:** **O-2. Cómputo para workers asíncronos (coordinador, workers de liquidación, traductor, late-bet consumer)**
 
@@ -952,7 +953,7 @@ Consecuencia: placement en Fargate y workers en Lambda dan dos plataformas. Lo a
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:24 AM (UTC-3)*
 
 **Draftea Challenge:** **O-3. Qué cuenta contra el 99.95% (P-14)**
 
@@ -981,13 +982,13 @@ El presupuesto es de 21,6 min por mes.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:29 AM (UTC-3)*
 
 **Draftea Challenge:** Tenés razón, y fue un error mío: en 6.3 descarté los timestamps del proveedor y acá los volví a usar. Con tu ajuste, el lag se mide de punta a punta con relojes nuestros. Antes de armar operations y commitear verifico en la documentación de AWS el pre-calentamiento de DynamoDB (P-06), que estaba pendiente.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:31 AM (UTC-3)*
 
 **Draftea Challenge:** Listo: commit `4a3a4f4` pusheado a main. Entran `docs/operations.md` (unas 1.200 palabras, dentro de las 3 páginas), O-1 a O-3 en el decision log con tu ajuste, y P-01, P-02, P-05 a P-07, P-08, P-11, P-13 a P-15, P-17 y P-18 cerrados. Ya no queda ningún pendiente abierto.
 
@@ -1014,13 +1015,13 @@ Siguen `assumptions.md` y el README (una página cada uno), después el slice en
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:35 AM (UTC-3)*
 
 **Draftea Challenge:** Dale. Arranco con `assumptions.md`, y mientras se escribe te armo las opciones de alcance del slice en Go y de specs, para que decidas antes de que escriba código.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:36 AM (UTC-3)*
 
 **Draftea Challenge:** Mientras se escribe assumptions, van las opciones. En el repo, `specs/README.md` ya dice qué es specs: specs y prompts para que un agente de IA implemente el diseño, con desglose de tareas, criterios de aceptación y reglas.
 
@@ -1062,7 +1063,7 @@ Siguen `assumptions.md` y el README (una página cada uno), después el slice en
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:38 AM (UTC-3)*
 
 **Draftea Challenge:** `docs/assumptions.md` está commiteado y pusheado (`d349c98`). Es una tabla de A-01 a A-18 con columnas para dónde se usa cada supuesto y qué le preguntaríamos a Draftea, en una página.
 
@@ -1080,19 +1081,19 @@ Para seguir con el slice y specs, me faltan tus elecciones en G-1 a G-3 y en S-1
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:51 AM (UTC-3)*
 
 **Draftea Challenge:** Anotado: G-1 A, G-2 A, G-3 C, S-1 A y S-2 A. Coincido con el cambio de A-09: cambiar la clave hoy sale casi gratis, y migrarla con datos reales sería caro. Arranco por ese cambio en data-and-events, los ADR que toca y assumptions, y después sigo con la spec del slice.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:51 AM (UTC-3)*
 
 **Draftea Challenge:** El cambio de clave y la spec del slice ya están en curso. Cuando terminen los commiteo y te paso qué cambió en cada archivo, para que revises la spec antes de escribir el código.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:57 AM (UTC-3)*
 
 **Draftea Challenge:** Commiteado y pusheado (`a17c5da`):
 - **Clave por moneda.** El saldo pasa a `balance#<currency>`. La colocación exige que exista el saldo en la moneda de la apuesta y rechaza con `currency_mismatch` si no; la liquidación acredita en la moneda guardada en la apuesta. Cada asiento lleva moneda y el invariante de suma cero se verifica por moneda. Está actualizado en data-and-events, ADR-001, ADR-002, ADR-006, architecture, assumptions y el decision log.
@@ -1100,7 +1101,7 @@ Para seguir con el slice y specs, me faltan tus elecciones en G-1 a G-3 y en S-1
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:57 AM (UTC-3)*
 
 **Draftea Challenge:** Al bajar el diseño a la spec apareció un hueco real, y es mío: **nunca definimos cómo se asigna `user_seq`**. ADR-003 dice que se incrementa en el ítem de saldo y que los consumidores ordenan por él, pero cada asiento también necesita su número, y DynamoDB no devuelve el valor incrementado dentro de una transacción.
 
@@ -1120,13 +1121,13 @@ También hay cosas que decidí al escribir la spec y quiero que revises:
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 12:01 PM (UTC-3)*
 
 **Draftea Challenge:** Anotado: U-1 A con tus dos ajustes. Coincido con usar la lectura para el error, con un matiz: si la condición falla igual (la carrera entre leer y escribir), el loop optimista vuelve a leer y esa nueva lectura da el error correcto. No hace falta una relectura aparte. Actualizo ADR-003, A-19 y la spec, y después escribo el código y corro los tests contra DynamoDB Local antes de pasártelo.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 12:23 PM (UTC-3)*
 
 **Draftea Challenge:** El slice en Go está commiteado y pusheado. Son dos commits: `c862a8d` con los docs (U-1 en ADR-003, la liquidación en serie por usuario en ADR-005, A-19 y las specs actualizadas) y `fbb3df6` con el código en `src/`. Son unas 2.500 líneas, la mitad tests, y sin dependencias fuera de la librería estándar y `aws-sdk-go-v2`.
 
@@ -1141,7 +1142,7 @@ Tu ajuste de liquidar en serie quedó respaldado con números: 30 apuestas de un
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 12:24 PM (UTC-3)*
 
 **Draftea Challenge:** Los tests destaparon un hueco de diseño, y es consecuencia de combinar A-09 con U-1, que no vi venir: **`user_seq` vive en `balance#<currency>`, así que la secuencia es por usuario y moneda, no por usuario.** ADR-003 y data-and-events prometen orden por usuario, y eso deja de valer cuando alguien tiene dos monedas. Un test lo muestra: la secuencia de USD avanza mientras la de MXN queda en 1.
 
@@ -1169,7 +1170,7 @@ Por último, la reversa y la nueva liquidación comparten un solo `user_seq`, po
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:38 PM (UTC-3)*
 
 **Draftea Challenge:** Este mensaje ya me había llegado y está aplicado: U-1 A con tus dos ajustes, la liquidación en serie por usuario, A-19 y ADR-003 están en `c862a8d`, y el código con los tests en `fbb3df6`. Los dos están pusheados a `main`.
 
@@ -1183,13 +1184,13 @@ Me quedan pendientes dos respuestas tuyas de mi último mensaje: [la elección e
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:41 PM (UTC-3)*
 
 **Draftea Challenge:** Listo, U-2 A y el replay confirmado. Ahora actualizo ADR-003, data-and-events, el log de decisiones, las specs y el test, y lo commiteo. Después sigo con el README y las notas de IA.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:46 PM (UTC-3)*
 
 **Draftea Challenge:** U-2 y el replay quedaron commiteados y pusheados, y el README y las notas de IA también:
 - `e52a37d` docs: U-2 y la detección de replay, que quedó como U-3 en el log.
@@ -1202,7 +1203,7 @@ Estoy corrigiendo dos detalles en las notas. Agrego el 75% de confianza de U-2 y
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:46 PM (UTC-3)*
 
 **Draftea Challenge:** Antes de entregar, te pido que revises tres cosas:
 - **Las opciones de U-3 son una reconstrucción.** En la conversación no las planteamos como A/B/C. B es la relectura genérica que tenía mi spec original y que vos sacaste. C es buscar la idempotencia antes de cada escritura, unas 12k lecturas extra por segundo en la ráfaga. Si preferís, lo dejo como un ajuste tuyo sin opciones.
@@ -1213,7 +1214,7 @@ Y cuando pruebes el `docker-compose.yml` en tu Mac, avisame si falla.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:47 PM (UTC-3)*
 
 **Draftea Challenge:** Los dos ajustes de las notas ya están pusheados en `deefd40`. U-2 ahora muestra el 75% de confianza en el log, y `ai/notes.md` dice que el bug de la primera guarda lo encontré yo al releer ADR-006 y que después lo fijó el test de carrera de versiones. Para cerrar me faltan tus respuestas sobre las tres cosas que te pedí revisar y, cuando lo pruebes, el resultado del `docker-compose`.
 
@@ -1225,7 +1226,7 @@ Y cuando pruebes el `docker-compose.yml` en tu Mac, avisame si falla.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:54 PM (UTC-3)*
 
 **Draftea Challenge:** Dale. Corro el compose y los tests en tu Mac, dejo U-3 como un ajuste tuyo sin opciones y recorto las notas y el README a una página cada uno. Te aviso con los resultados.
 
@@ -1233,7 +1234,7 @@ El transcript lo limpio cuando lo exporte, al final, porque la conversación sig
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:58 PM (UTC-3)*
 
 **Draftea Challenge:** Los tres comandos pasaron en tu Mac sin tocar el compose ni el Makefile:
 - **`make dynamodb-up`:** bajó la imagen `amazon/dynamodb-local` y levantó `src-dynamodb-1` en el puerto 8000, en 9,3 s.
@@ -1246,7 +1247,7 @@ Los docs están en `da70ea2`. U-3 quedó como ajuste tuyo, sin opciones ni recom
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 2:58 PM (UTC-3)*
 
 **Draftea Challenge:** Dos cosas que conviene que decidas:
 - **Para recortar las notas saqué la sección de lo que vos cambiaste de mis propuestas:** el freno adaptativo, la separación de D-05 y D-06, el chequeo de moneda y la liquidación en serie. Te recomiendo volver a ponerla en dos o tres líneas, porque en la defensa es la mejor prueba de que las decisiones fueron tuyas. Para que entre en la página recorto otra cosa.
@@ -1262,13 +1263,13 @@ Si me decís que sí a las dos, las aplico. El transcript lo exporto y lo limpio
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:08 PM (UTC-3)*
 
 **Draftea Challenge:** Dale. Aplico los dos cambios en las notas y el README del transcript. Anoto las reglas para la exportación: van solo recortes marcados, sin reescribir ni resumir nada, y antes de commitear te dejo una copia en `~/Downloads/Draftea` con la lista de lo que saqué.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:08 PM (UTC-3)*
 
 **Draftea Challenge:** Para el ensayo te propongo tres formatos:
 - **A, entrevista en vivo.** Hago de entrevistador senior: una pregunta por vez, repregunto sobre tu respuesta y después te devuelvo qué faltó o qué fue débil. Es lo más parecido a la sesión real. Cuesta más tiempo y puede quedar algún tema sin tocar.
@@ -1281,7 +1282,7 @@ Si vas con A, arranco con esto: *"You built a financial ledger on DynamoDB inste
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 3:10 PM (UTC-3)*
 
 **Draftea Challenge:** Los dos cambios en los docs están pusheados en `09fc064`:
 - **`ai/notes.md`:** recuperó en tres líneas la sección de lo que cambiaste de mis propuestas, que son el freno adaptativo, la separación de D-05 y D-06, y tus agregados de la moneda en la clave y la liquidación en serie. Quedó en 453 palabras.
@@ -1297,13 +1298,13 @@ La pregunta del ensayo sigue en pie cuando quieras.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 6:38 PM (UTC-3)*
 
 **Draftea Challenge:** Te respondo las dos cosas. Primero reviso en el repo si los códigos se entienden sin el kit.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 6:38 PM (UTC-3)*
 
 **Draftea Challenge:** **Los recortes** son de la exportación del transcript. Donde aparezca algo tuyo que no tenga que ver con el challenge, saco ese pedazo y dejo la marca `[redacted: personal context]` en su lugar. No reescribo ni resumo nada más, y antes de commitear te dejo la copia con la lista en `~/Downloads/Draftea`. Todavía no sé si va a haber alguno, porque eso lo veo cuando lo exporte.
 
@@ -1320,7 +1321,7 @@ Encontré tres problemas para alguien que llega sin contexto:
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 6:39 PM (UTC-3)*
 
 **Draftea Challenge:** Opciones:
 - **A, solo leyenda.** Cinco o seis líneas en el README con cada prefijo y su archivo, y "5.1" pasa a "brief §5.1". Es lo más barato, pero el choque entre P-09 y P-9 sigue ahí.
@@ -1337,19 +1338,19 @@ Encontré tres problemas para alguien que llega sin contexto:
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 6:43 PM (UTC-3)*
 
 **Draftea Challenge:** Dale, voy con B: leyenda en el README, los criterios renombrados a `PL-n` y `ST-n`, y "brief §" delante de los números de sección. De paso reviso si las decisiones del slice (G-1 a G-3) y de las specs (S-1 y S-2) chocan con los guardrails y los criterios. Si chocan, las renombro también y te aviso.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 6:47 PM (UTC-3)*
 
 **Draftea Challenge:** Sigo con el renombre: estoy revisando cada mención en las specs, los tests y los docs para no tocar los pendientes P-01 a P-18. Después corro los tests y armo la leyenda del README.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 6:47 PM (UTC-3)*
 
 **Draftea Challenge:** El renombre está pusheado en `24dd697`. Los criterios de la spec ahora son `PL-1..PL-10` y `ST-1..ST-13`, los pendientes P-01 a P-18 quedaron como estaban, y las secciones del enunciado dicen "brief §5.1" y así. El README tiene una leyenda de prefijos con el archivo de cada uno, y una línea que aclara los nombres viejos que usa el transcript. Revisé además todos los prefijos: cada ID está definido y no queda ninguno suelto. Las decisiones G-1 a G-3 y S-1 y S-2 nunca llegaron al repo, así que no hubo choque. En los tests solo cambiaron comentarios, y en tu Mac pasan vet, los unitarios y los de integración.
 
@@ -1365,25 +1366,25 @@ Para que entrara la leyenda, el README perdió dos cosas que yo devolvería: "on
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:07 PM (UTC-3)*
 
 **Draftea Challenge:** Perfecto: assumptions B, ADRs A+B, huecos cortos del enunciado, y el transcript con `nicodelara` restaurado cortado antes de tu pedido de export. Arranco por los docs y el conteo final.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:08 PM (UTC-3)*
 
 **Draftea Challenge:** Ya tengo el punto de corte (tu mensaje pidiendo el export) y los huecos del enunciado. Ahora aplico los recortes en los docs y rearmo el transcript.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:10 PM (UTC-3)*
 
 **Draftea Challenge:** Estoy aplicando los recortes en los docs y rearmando el transcript con el alcance que pediste. Te paso el conteo final y el commit cuando termine.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:13 PM (UTC-3)*
 
 **Draftea Challenge:** El transcript ya está en `ai/transcripts` (commit `a02e67f`, pusheado): `nicodelara` restaurado, cortado justo antes de tu pedido de export, header con ese alcance. Copia igual en `~/Downloads/Draftea`.
 
@@ -1391,19 +1392,19 @@ Sigo con los recortes de docs y el conteo final de páginas.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:13 PM (UTC-3)*
 
 **Draftea Challenge:** Te aviso en cuanto tengan el conteo final.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:15 PM (UTC-3)*
 
 **Draftea Challenge:** Los ADRs y assumptions ya están recortados; ahora está cerrando operations (costo, 10x, failure modes, rollout) y el README, y después hace el conteo final.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:17 PM (UTC-3)*
 
 **Draftea Challenge:** Los recortes y los huecos del enunciado están en `7104cef`, pusheado arriba del transcript (`a02e67f`). Conteo final a ~500 palabras por página (entre paréntesis, sin contar los `|` de las tablas):
 
@@ -1430,7 +1431,7 @@ La tabla de idempotencia de ADR-003 pasó tal cual a `data-and-events`.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:17 PM (UTC-3)*
 
 **Draftea Challenge:** ADR-003, ADR-005 y ADR-006 todavía pasan la página por 66 a 96 palabras. README, assumptions, ADR-001, ADR-002 y operations quedan apenas por encima, pero no sabemos cómo cuentan la página. Opciones:
 - **A:** ajustar más Context y Decision en esos docs, sin sacar secciones, hasta que todos queden en ≤500. Lo detallado ya está linkeado a data-and-events y specs.
@@ -1448,25 +1449,25 @@ Otra cosa que encontré: en assumptions, C-02 y C-03 dicen "open (resolved by D-
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:19 PM (UTC-3)*
 
 **Draftea Challenge:** Dale: A, los cuatro conflictos marcados como resueltos, y recalculo el costo con las cifras del enunciado. Primero me fijo qué volúmenes da de verdad el enunciado.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:21 PM (UTC-3)*
 
 **Draftea Challenge:** Estoy aplicando A, marcando los conflictos y reescribiendo el costo con quiet 200/s, peak 4.000/s y la ráfaga de 12.000/s. Te paso el conteo y el commit cuando cierre.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:27 PM (UTC-3)*
 
 **Draftea Challenge:** ADR-005 ya está en 500 palabras; sigue afinando ADR-006 y después el costo con las cifras del enunciado.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:30 PM (UTC-3)*
 
 **Draftea Challenge:** Listo en `aa5df42` (pusheado). C-02, C-03, C-05 y C-06 quedaron como resueltos en assumptions y en el decision log. Los ADRs y el README están en ≤500; operations en 1494.
 
@@ -1497,32 +1498,26 @@ Assumptions es el único que pasa el 500 crudo por los `|` de la tabla; en prosa
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:33 PM (UTC-3)*
 
 **Draftea Challenge:** Dale: assumptions a ≤500, párrafo de caída de región, schemas de eventos, y transcript hasta el último cambio salteando solo el pedido de export.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:34 PM (UTC-3)*
 
 **Draftea Challenge:** Arranco assumptions, el párrafo de región y los schemas; el transcript lo extiendo cuando eso esté commiteado.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:38 PM (UTC-3)*
 
 **Draftea Challenge:** Assumptions y operations ya están tocados; los JSON Schema principales validan. Ahora alinea los cross-refs y commitea.
 
 ---
 
-*(timestamp not captured)*
+*Thursday, Dec 10, 2026, 11:39 PM (UTC-3)*
 
 **Draftea Challenge:** Assumptions quedó en 494, operations en 1495 con el párrafo de región, y los schemas principales están en `7bc2d57`. Ahora extiendo el transcript.
-
----
-
-*(timestamp not captured)*
-
-**Draftea Challenge:** Assumptions, region failure y los schemas principales quedaron en `7bc2d57`. El transcript se actualiza en este paso para llegar hasta ese cambio, salteando solo el tramo del pedido de export.
 
 ---
