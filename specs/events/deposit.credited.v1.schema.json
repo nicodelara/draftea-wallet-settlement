@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deposit.credited.v1.schema.json",
+  "title": "deposit.credited",
+  "description": "A deposit was credited (source: ledger deposit# transaction). Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "$ref": "envelope.schema.json#/$defs/user_event"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "deposit.credited"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "amount",
+        "provider_id"
+      ],
+      "properties": {
+        "amount": {
+          "$ref": "envelope.schema.json#/$defs/centavos"
+        },
+        "provider_id": {
+          "type": "string",
+          "description": "Provider confirmation ID; the ledger transaction ID is deposit#<provider_id> (A-06)."
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "deposit#p_555",
+      "event_type": "deposit.credited",
+      "schema_version": "1.0",
+      "partition": "user#u_42",
+      "currency": "MXN",
+      "seq": 1188,
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {
+        "amount": 50000,
+        "provider_id": "p_555"
+      }
+    }
+  ]
+}

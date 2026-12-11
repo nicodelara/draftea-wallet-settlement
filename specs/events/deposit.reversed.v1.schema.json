@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deposit.reversed.v1.schema.json",
+  "title": "deposit.reversed",
+  "description": "A deposit was reversed, for example by a chargeback, with a compensating ledger entry (A-06). Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "$ref": "envelope.schema.json#/$defs/user_event"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "deposit.reversed"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "amount",
+        "original_deposit",
+        "reason"
+      ],
+      "properties": {
+        "amount": {
+          "$ref": "envelope.schema.json#/$defs/centavos"
+        },
+        "original_deposit": {
+          "type": "string",
+          "description": "Ledger transaction ID of the reversed deposit, deposit#<provider_id>."
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "reverse#p_555",
+      "event_type": "deposit.reversed",
+      "schema_version": "1.0",
+      "partition": "user#u_42",
+      "currency": "MXN",
+      "seq": 1189,
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {
+        "amount": 50000,
+        "original_deposit": "deposit#p_555",
+        "reason": "chargeback"
+      }
+    }
+  ]
+}

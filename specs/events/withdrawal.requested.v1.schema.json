@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "withdrawal.requested.v1.schema.json",
+  "title": "withdrawal.requested",
+  "description": "A withdrawal reserved the funds (A-05). Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "$ref": "envelope.schema.json#/$defs/user_event"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "withdrawal.requested"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "withdrawal_id",
+        "amount",
+        "state"
+      ],
+      "properties": {
+        "withdrawal_id": {
+          "type": "string",
+          "description": "Withdrawal ledger transaction ID; links requested, completed and released."
+        },
+        "amount": {
+          "$ref": "envelope.schema.json#/$defs/centavos"
+        },
+        "state": {
+          "const": "requested"
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "w_77",
+      "event_type": "withdrawal.requested",
+      "schema_version": "1.0",
+      "partition": "user#u_42",
+      "currency": "MXN",
+      "seq": 1190,
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {
+        "withdrawal_id": "w_77",
+        "amount": 20000,
+        "state": "requested"
+      }
+    }
+  ]
+}

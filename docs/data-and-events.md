@@ -103,7 +103,7 @@ There is no global order, no order between partitions, and no order between a us
 |---|---|---|---|
 | `deposit.credited` | user | ledger `deposit#` | amount, currency, provider ID, `user_seq` |
 | `deposit.reversed` | user | ledger reversal | amount, original deposit, reason |
-| `withdrawal.requested`, `.completed`, `.released` | user | ledger withdrawal transactions | amount, state (A-05) |
+| `withdrawal.requested`, `.completed`, `.released` | user | ledger withdrawal transactions | withdrawal ID, amount, state (A-05) |
 | `bet.placed` | user | ledger `place#` | bet ID, market, selection, stake, currency, accepted odds and version |
 | `bet.settled` | user | ledger `settle#` | outcome (`won`, `lost`, `void`), payout, currency, result version |
 | `bet.settlement_corrected` | user | ledger `settle#` with `supersedes_tx` | previous and new outcome and payout, reversal and new transaction IDs |
@@ -131,7 +131,7 @@ Placement rejections are not published. They are idempotency records, not money 
 }
 ```
 
-- Schemas will live as JSON Schema files in [`specs/events/`](../specs/events/README.md), and CI checks every change for backward compatibility.
+- Schemas live in [`specs/events/`](../specs/events/README.md) (envelope and principal money events written; market and correction schemas listed in the README until written). CI checks every change for backward compatibility.
 - **Within a major version only optional fields are added.** Consumers ignore unknown fields.
 - **A breaking change is a new major version** (`bet.settled` v2) published in parallel with v1 during a deprecation window agreed with the consuming teams. Then v1 is retired.
 - **Events are never edited.** Corrections are new events (ADR-006), and the archive keeps every version for 5 years.

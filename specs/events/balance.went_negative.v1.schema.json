@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "balance.went_negative.v1.schema.json",
+  "title": "balance.went_negative",
+  "description": "A clawback left the available balance below zero (A-02, ADR-006). Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "$ref": "envelope.schema.json#/$defs/user_event"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "balance.went_negative"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "balance",
+        "cause_tx"
+      ],
+      "properties": {
+        "balance": {
+          "type": "integer",
+          "maximum": -1,
+          "description": "Resulting available balance in centavos, below zero."
+        },
+        "cause_tx": {
+          "type": "string",
+          "description": "Ledger transaction ID of the clawback that caused it."
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "reverse#b_123#2",
+      "event_type": "balance.went_negative",
+      "schema_version": "1.0",
+      "partition": "user#u_42",
+      "currency": "MXN",
+      "seq": 1191,
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {
+        "balance": -4500,
+        "cause_tx": "reverse#b_123#2"
+      }
+    }
+  ]
+}

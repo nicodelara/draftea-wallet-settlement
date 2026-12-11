@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bet.placed.v1.schema.json",
+  "title": "bet.placed",
+  "description": "A bet was accepted and its stake reserved (source: ledger place# transaction). Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "$ref": "envelope.schema.json#/$defs/user_event"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "bet.placed"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "bet_id",
+        "market_id",
+        "selection",
+        "stake",
+        "accepted_odds",
+        "odds_version"
+      ],
+      "properties": {
+        "bet_id": {
+          "type": "string"
+        },
+        "market_id": {
+          "type": "string"
+        },
+        "selection": {
+          "type": "string"
+        },
+        "stake": {
+          "$ref": "envelope.schema.json#/$defs/centavos"
+        },
+        "accepted_odds": {
+          "$ref": "envelope.schema.json#/$defs/odds"
+        },
+        "odds_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Version of the odds quote that was accepted (ADR-004)."
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "place#u_42#k_9",
+      "event_type": "bet.placed",
+      "schema_version": "1.0",
+      "partition": "user#u_42",
+      "currency": "MXN",
+      "seq": 1186,
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {
+        "bet_id": "b_123",
+        "market_id": "m_7",
+        "selection": "home",
+        "stake": 10000,
+        "accepted_odds": 18333,
+        "odds_version": 412
+      }
+    }
+  ]
+}

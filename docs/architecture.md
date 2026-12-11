@@ -166,7 +166,7 @@ src/
     bet/                    bet item, version guard, outcome per result
     odds/                   in-memory feed, acceptance rule, scaled int64
     settlement/             coordinator and worker logic, rate cap
-    events/                 envelope, translators, JSON schemas
+    events/                 envelope types, translators (schemas: specs/events/)
     store/dynamo/           TransactWriteItems builders, GSI queries
 ```
 

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bet.settled.v1.schema.json",
+  "title": "bet.settled",
+  "description": "A bet was settled against a market result (source: ledger settle# transaction). A re-settlement is announced by bet.settlement_corrected, not by editing this event. Schema major version 1.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "$ref": "envelope.schema.json#/$defs/user_event"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "event_type": {
+      "const": "bet.settled"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "bet_id",
+        "market_id",
+        "outcome",
+        "payout",
+        "result_version"
+      ],
+      "properties": {
+        "bet_id": {
+          "type": "string"
+        },
+        "market_id": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "won",
+            "lost",
+            "void"
+          ]
+        },
+        "payout": {
+          "$ref": "envelope.schema.json#/$defs/centavos_nonneg",
+          "description": "Credited to the user, rounded down to the centavo (A-13). 0 when lost."
+        },
+        "result_version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "required": [
+    "event_type",
+    "payload"
+  ],
+  "examples": [
+    {
+      "event_id": "settle#b_123#3",
+      "event_type": "bet.settled",
+      "schema_version": "1.0",
+      "partition": "user#u_42",
+      "currency": "MXN",
+      "seq": 1187,
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {
+        "bet_id": "b_123",
+        "market_id": "m_7",
+        "outcome": "won",
+        "payout": 18333,
+        "result_version": 3
+      }
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "envelope.schema.json",
+  "title": "Event envelope",
+  "description": "Shared envelope of every public event. User events carry currency and seq; market events omit both (partition market#<id>, ordered by result_version). Within a major version only optional fields are added; consumers ignore unknown fields.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "partition",
+    "occurred_at",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Dedupe key: the ledger transaction ID for user events (for example settle#b_123#3), result#<market>#<version> for market events."
+    },
+    "event_type": {
+      "type": "string",
+      "pattern": "^[a-z_]+\\.[a-z_]+$",
+      "description": "For example bet.settled."
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "major.minor. The major version matches the schema file (v1)."
+    },
+    "partition": {
+      "type": "string",
+      "pattern": "^(user|market)#.+$",
+      "description": "Kinesis partition key: user#<id> or market#<id>."
+    },
+    "currency": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z]{3}$",
+      "description": "ISO 4217. Required on user events by their own schema; absent or null on market events."
+    },
+    "seq": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "description": "user_seq of the (user, currency) balance. Absent or null on market events."
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "centavos": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Positive amount in integer minor units (centavos), int64. Never a float."
+    },
+    "centavos_signed": {
+      "type": "integer",
+      "description": "Signed amount in integer minor units (centavos), int64."
+    },
+    "centavos_nonneg": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Non-negative amount in integer minor units (centavos), int64."
+    },
+    "odds": {
+      "type": "integer",
+      "minimum": 10000,
+      "description": "Decimal odds scaled by 10^4 as int64 (1.8333 is 18333). Below 1.0000 is rejected (ADR-004, A-19)."
+    },
+    "user_event": {
+      "description": "Extra requirements for events on a user partition.",
+      "required": [
+        "currency",
+        "seq"
+      ],
+      "properties": {
+        "partition": {
+          "type": "string",
+          "pattern": "^user#.+$"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "event_id": "settle#b_123#3",
+      "event_type": "bet.settled",
+      "schema_version": "1.0",
+      "partition": "user#u_42",
+      "currency": "MXN",
+      "seq": 1187,
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {}
+    },
+    {
+      "event_id": "result#m_7#3",
+      "event_type": "market.result_received",
+      "schema_version": "1.0",
+      "partition": "market#m_7",
+      "occurred_at": "2026-12-10T03:00:00Z",
+      "payload": {}
+    }
+  ]
+}
