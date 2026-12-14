@@ -1,7 +1,7 @@
 # AI Notes
 ## How the AI was used
 
-Nicolás made every decision. For each question the AI proposed 2 or 3 options with costs, failure modes and numbers, and a recommendation with a confidence; he chose, adjusted or overruled it. Outcomes went to [`decision-log.md`](decision-log.md). Specs ([`specs/`](../specs/)) came before code.
+Nicolás made every decision. For each question the AI proposed 2 or 3 options with costs, failure modes and numbers, and a recommendation ; he chose, adjusted or overruled it. Outcomes went to [`decision-log.md`](decision-log.md). Specs ([`specs/`](../specs/)) came before code.
 
 Two AI chats are in [`transcripts/`](transcripts/): the design-partner chat, where every decision was taken, and a coaching chat used to challenge options, weigh trade-offs and shape the questions passed to that chat.
 
@@ -27,5 +27,5 @@ Two AI chats are in [`transcripts/`](transcripts/): the design-partner chat, whe
 ## What we verified and how
 
 - **AWS docs:** GSI writes and throttling, stream records in one transaction, DynamoDB Streams vs Kinesis, warm throughput, on-demand quotas.
-- **Tests:** 31 tests (10 unit, 21 against DynamoDB Local), pass with `-race`. Mutations: a weakened version guard fails ST-1, ST-3, ST-4, ST-5; without the `user_seq` and funds conditions `available` reaches -2,500.
+- **Tests:** 31 tests (10 unit, 21 against DynamoDB Local), pass with `-race`. Mutations: a weakened version guard fails ST-1 and ST-3–ST-5; without `user_seq` and funds conditions `available` reaches -2,500.
 - **Not verified:** GSI write inside a transaction (P-18), Lambda scale-up on SQS, DynamoDB Local vs the real service under contention.
