@@ -1,7 +1,7 @@
 # AI Notes
 ## How the AI was used
 
-Nicolás made every decision. For each question the AI proposed 2 or 3 options with costs, failure modes and numbers, and a recommendation ; he chose, adjusted or overruled it. Outcomes went to [`decision-log.md`](decision-log.md). Specs ([`specs/`](../specs/)) came before code.
+Nicolás made every decision. For each question the AI proposed 2 or 3 options with costs, failure modes and numbers, and a recommendation; he chose, adjusted or overruled it. Outcomes went to [`decision-log.md`](decision-log.md). Specs ([`specs/`](../specs/)) came before code.
 
 Two AI chats are in [`transcripts/`](transcripts/): the design-partner chat, where every decision was taken, and a coaching chat used to challenge options, weigh trade-offs and shape the questions passed to that chat.
 
